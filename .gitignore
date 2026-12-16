@@ -18,3 +18,9 @@ Thumbs.db
 
 # Local-only Claude settings
 .claude/settings.local.json
+
+# Terraform
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan

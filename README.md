@@ -69,13 +69,17 @@ If you have a database created by an older version of ProgramDesk (before migrat
 
 `tests/test_migrations.py` fails if the models and the migrations drift apart, and CI runs `alembic check` against Postgres 16.
 
+## Deploy (AWS)
+
+`infra/terraform/` describes the AWS target: the API on ECS Fargate with RDS Postgres 16, and the frontend on S3 behind CloudFront, which also routes `/api/*` to the API. CI validates it with no credentials. Applying it creates billable resources and is the owner's step. See `infra/README.md`.
+
 ## Tests
 
     cd backend && pytest
 
-56 tests, passing on both Postgres 16 and SQLite. The test database is built by running the Alembic migrations, the same way production builds it. They cover rating (baseline math, stacking credits, minimum premium, referral, decline, determinism), claims triage (priority, routing, SIU and coverage flags), API behavior (validation, audit writes, cross-record lookups), role enforcement and OIDC sign-in (every 401 and 403 path: expired, wrong issuer or audience, bad signature, unsigned, no broker claim, unknown role, keys off by default), per-broker isolation (broker A can never read broker B's submissions, claims, audit or portfolio), batch rating, the portfolio summary, the pricing back-test (loss ratio and relativity math worked by hand, deterministic synthetic losses, a planted deviation is recovered, the report changes nothing), rule versioning (stored decisions re-run under their stored version give the same result, even after a newer version ships), and migrations (the database is at head, the models match the migrations, and downgrade then upgrade round-trips).
+59 tests, passing on both Postgres 16 and SQLite. The test database is built by running the Alembic migrations, the same way production builds it. They cover rating (baseline math, stacking credits, minimum premium, referral, decline, determinism), claims triage (priority, routing, SIU and coverage flags), API behavior (validation, audit writes, cross-record lookups), role enforcement and OIDC sign-in (every 401 and 403 path: expired, wrong issuer or audience, bad signature, unsigned, no broker claim, unknown role, keys off by default), per-broker isolation (broker A can never read broker B's submissions, claims, audit or portfolio), batch rating, the portfolio summary, the pricing back-test (loss ratio and relativity math worked by hand, deterministic synthetic losses, a planted deviation is recovered, the report changes nothing), deployment config (database URL from RDS parts with a safely escaped password), rule versioning (stored decisions re-run under their stored version give the same result, even after a newer version ships), and migrations (the database is at head, the models match the migrations, and downgrade then upgrade round-trips).
 
-CI applies the migrations to a Postgres 16 service container, runs `alembic check`, runs the backend tests there, and builds the frontend (`.github/workflows/ci.yml`).
+CI applies the migrations to a Postgres 16 service container, runs `alembic check`, and runs the backend tests there. It also builds the frontend and the production API image, and runs `terraform fmt`/`validate` (`.github/workflows/ci.yml`).
 
 ## API
 
@@ -127,6 +131,8 @@ Submissions with the audit trail for a declined risk:
     docker/oidc-mock.json    mock OIDC provider: demo users, roles and brokers
     .github/workflows/ci.yml
     docker-compose.yml   Postgres 16 + mock OIDC provider + API
+    backend/Dockerfile.prod   production API image (non-root, no tests)
+    infra/terraform/     AWS: ECS Fargate, RDS Postgres 16, S3 + CloudFront (validate only; owner applies)
 
 ## Design choices
 
@@ -137,4 +143,4 @@ Submissions with the audit trail for a declined risk:
 
 ## Next steps
 
-- Deploy the API to AWS (ECS Fargate with RDS Postgres) and the frontend to S3 and CloudFront
+- Owner: apply `infra/terraform` and push the first image (see `infra/README.md`)

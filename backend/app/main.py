@@ -1,3 +1,4 @@
+import os
 from collections import Counter, defaultdict
 
 from fastapi import Depends, FastAPI, HTTPException, Query
@@ -19,7 +20,9 @@ from .synthetic_losses import load_world, simulate_losses
 app = FastAPI(title="ProgramDesk API", version="0.2.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    # Comma-separated. In AWS the frontend and API share one CloudFront origin, so none are needed.
+    allow_origins=[o.strip() for o in os.getenv("PD_CORS_ORIGINS", "http://localhost:5173").split(",")
+                   if o.strip()],
     allow_methods=["*"],
     allow_headers=["*"],
 )

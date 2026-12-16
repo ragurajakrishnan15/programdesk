@@ -40,9 +40,10 @@ Each phase ends with tests passing, the frontend building, a commit on its own b
 - The back-test **reports only**. It never changes rates. Any rate change it suggests goes to the owner.
 - Done: `synthetic_world.json` and `synthetic_losses.py` hold the seeded generator, with planted NY, power generation and tier C deviations. `backtest.py` reports loss ratio and relativity to the book by tier, class and state, with a +/-15% tolerance and a 5-claim credibility floor (reporting knobs only). `GET /api/backtest` is scoped by broker, and there is `scripts/backtest.py` and a Portfolio panel. 56 tests.
 
-### Phase 4: deploy (roadmap 4, **owner only for anything that spends money**)
+### Phase 4: deploy (roadmap 4, **owner only for anything that spends money**) — IaC DONE 2026-12-16, apply is the owner's
 - The lead may write infrastructure-as-code (Terraform for ECS Fargate + RDS + S3/CloudFront), a production Dockerfile, and a CI job that runs `terraform validate`/`plan` with no credentials.
 - The lead will not run `apply`, create cloud resources, or push. The owner does that.
+- Done: `infra/terraform` (VPC, ALB, ECS Fargate, ECR, RDS Postgres 16 with an RDS-managed secret, S3 + CloudFront with `/api/*` routed to the ALB), `backend/Dockerfile.prod`, and CI jobs for the image build and `terraform fmt`/`init -backend=false`/`validate`. The app gained `PGHOST`/`PGUSER`/`PGPASSWORD` URL building and `PD_CORS_ORIGINS`. Leftover: Terraform was not installed locally, so fmt and validate have run only in CI, which needs a remote (D5). `plan` needs AWS credentials, so it is owner-only. Owner steps are in `infra/README.md`.
 
 ### Phase 5: demo polish (lead decides)
 - Refresh screenshots, write a 5-minute demo script (`docs/DEMO.md`), fix the README test count and API table, and do a final pass for readability.
