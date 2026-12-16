@@ -7,7 +7,7 @@ export default function AuditTrail({ events }) {
         <details key={i} className="event">
           <summary>
             <strong>{e.action}</strong>
-            <span className="muted small"> · {new Date(e.created_at).toLocaleString()} · rule {e.rule_version}</span>
+            <span className="muted small"> · {new Date(e.created_at).toLocaleString("en-US")} · rule {e.rule_version}</span>
           </summary>
           <div className="json-cols">
             <div>

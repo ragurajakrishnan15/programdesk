@@ -2,12 +2,14 @@ import { useState } from "react";
 import { getApiKey, isToken, setApiKey, tokenClaims } from "./api.js";
 import Underwriting from "./components/Underwriting.jsx";
 import Submissions from "./components/Submissions.jsx";
+import Referrals from "./components/Referrals.jsx";
 import Claims from "./components/Claims.jsx";
 import Portfolio from "./components/Portfolio.jsx";
 
 const TABS = [
   { id: "underwriting", label: "Underwriting", View: Underwriting },
   { id: "submissions", label: "Submissions", View: Submissions },
+  { id: "referrals", label: "Referrals", View: Referrals },
   { id: "claims", label: "Claims triage", View: Claims },
   { id: "portfolio", label: "Portfolio", View: Portfolio },
 ];

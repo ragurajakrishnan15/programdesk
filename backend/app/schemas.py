@@ -41,3 +41,20 @@ class ClaimIn(BaseModel):
         if self.reported_date < self.date_of_loss:
             raise ValueError("reported_date cannot be before date_of_loss")
         return self
+
+
+class ResolutionIn(BaseModel):
+    decision: Literal["quote", "decline"]
+    premium: float | None = Field(default=None, gt=0, le=100_000_000)
+    reason: str = Field(max_length=500)
+
+    @model_validator(mode="after")
+    def check(self):
+        self.reason = self.reason.strip()
+        if len(self.reason) < 10:
+            raise ValueError("reason must be at least 10 characters")
+        if self.decision == "quote" and self.premium is None:
+            raise ValueError("premium is required to approve a referral")
+        if self.decision == "decline" and self.premium is not None:
+            raise ValueError("premium must be omitted when declining")
+        return self

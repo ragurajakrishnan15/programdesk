@@ -33,6 +33,22 @@ class Submission(Base):
     rule_version: Mapped[str] = mapped_column(String(32))
 
 
+class ReferralResolution(Base):
+    """An underwriter's decision on a referred submission. The original rating is never edited."""
+
+    __tablename__ = "referral_resolutions"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    submission_id: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    broker_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    decision: Mapped[str] = mapped_column(String(10))  # "quote" or "decline"
+    premium: Mapped[float | None] = mapped_column(Float, nullable=True)
+    reason: Mapped[str] = mapped_column(String(500))
+    decided_by: Mapped[str] = mapped_column(String(200))
+    rule_version: Mapped[str] = mapped_column(String(32))
+
+
 class Claim(Base):
     __tablename__ = "claims"
 

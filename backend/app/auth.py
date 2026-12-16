@@ -24,7 +24,8 @@ import jwt
 from fastapi import Header, HTTPException
 
 PERMISSIONS = {
-    "underwriter": {"submissions:read", "submissions:write", "claims:read", "audit:read", "portfolio:read"},
+    "underwriter": {"submissions:read", "submissions:write", "referrals:resolve", "claims:read", "audit:read",
+                    "portfolio:read"},
     "adjuster": {"submissions:read", "claims:read", "claims:write", "audit:read", "portfolio:read"},
     "auditor": {"submissions:read", "claims:read", "audit:read", "portfolio:read"},
 }
