@@ -45,8 +45,9 @@ Each phase ends with tests passing, the frontend building, a commit on its own b
 - The lead will not run `apply`, create cloud resources, or push. The owner does that.
 - Done: `infra/terraform` (VPC, ALB, ECS Fargate, ECR, RDS Postgres 16 with an RDS-managed secret, S3 + CloudFront with `/api/*` routed to the ALB), `backend/Dockerfile.prod`, and CI jobs for the image build and `terraform fmt`/`init -backend=false`/`validate`. The app gained `PGHOST`/`PGUSER`/`PGPASSWORD` URL building and `PD_CORS_ORIGINS`. Leftover: Terraform was not installed locally, so fmt and validate have run only in CI, which needs a remote (D5). `plan` needs AWS credentials, so it is owner-only. Owner steps are in `infra/README.md`.
 
-### Phase 5: demo polish (lead decides)
+### Phase 5: demo polish (lead decides) — DONE 2026-12-16 except screenshots
 - Refresh screenshots, write a 5-minute demo script (`docs/DEMO.md`), fix the README test count and API table, and do a final pass for readability.
+- Done: `docs/DEMO.md`. The README test count (59) and API table (11 routes, including `/api/backtest`) match the code. An end-to-end local run on SQLite passed: migrate, serve, seed 200 risks and 60 claims, back-test. Leftover: `docs/portfolio.png` and `docs/submissions.png` predate the broker column and back-test panel. Retake them from a running app; that needs a person or a browser session that can save image files.
 
 ## Decisions the owner needs to make
 
