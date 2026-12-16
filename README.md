@@ -24,6 +24,8 @@ To ship new rules: copy the current file to `rules/<new-version>.json`, set its 
 
 ## Run it
 
+A 5-minute walkthrough is in `docs/DEMO.md`.
+
 Backend and Postgres via Docker (the API container runs `alembic upgrade head` before it starts serving):
 
     docker compose up --build
