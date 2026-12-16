@@ -17,9 +17,8 @@ variable "vpc_cidr" {
 }
 
 variable "api_image_tag" {
-  description = "Tag of the API image in the ECR repository to run."
+  description = "Tag of the API image in the ECR repository to run. No default: pass the git SHA, e.g. -var api_image_tag=$(git rev-parse --short HEAD)."
   type        = string
-  default     = "latest"
 }
 
 variable "api_desired_count" {

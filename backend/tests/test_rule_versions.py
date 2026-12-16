@@ -96,6 +96,8 @@ def test_unknown_or_malformed_versions_are_rejected(tmp_path):
         load_rules("1999.01.1")
     with pytest.raises(ValueError):
         load_rules("../secrets")
+    with pytest.raises(ValueError):
+        load_rules("2026.12.1\n")  # a trailing newline must not slip past the pattern
     (tmp_path / "2026.12.9.json").write_text(json.dumps({"version": "2026.12.1"}))
     with pytest.raises(ValueError):
         load_rules("2026.12.9", rules_dir=tmp_path)
