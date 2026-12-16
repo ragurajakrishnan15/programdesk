@@ -16,7 +16,9 @@ Built as a working demo of the stack and domain in a Program Software Engineer p
 
 **Audit trail.** Each rating and triage writes an append-only event: the input, the output, and the rule version that produced it. `GET /api/audit/{id}` returns the full history of one decision.
 
-**Rules as data.** Thresholds, rates, and factors live in `backend/app/rules/rating_v1.json` with a version stamp. Compliance or actuarial teams can review the file without reading code.
+**Rules as data.** Thresholds, rates, and factors live in `backend/app/rules/<version>.json` (currently `2026.12.1.json`). Compliance or actuarial teams can review the file without reading code. `rules/CURRENT` names the version new decisions use. Old rule files are kept unchanged, and each decision stores its rule version, so any past quote or triage can be re-run under the exact rules that produced it.
+
+To ship new rules: copy the current file to `rules/<new-version>.json`, set its `"version"` field to match, make the change, and point `rules/CURRENT` at it. Never edit a rule file once a decision has used it.
 
 ## Run it
 
@@ -60,7 +62,7 @@ If you have a database created by an older version of ProgramDesk (before migrat
 
     cd backend && pytest
 
-28 tests, passing on both Postgres 16 and SQLite. The test database is built by running the Alembic migrations, the same way production builds it. They cover rating (baseline math, stacking credits, minimum premium, referral, decline, determinism), claims triage (priority, routing, SIU and coverage flags), API behavior (validation, audit writes, cross-record lookups), role enforcement (401 and 403 cases), batch rating, the portfolio summary, and migrations (the database is at head, the models match the migrations, and downgrade then upgrade round-trips).
+33 tests, passing on both Postgres 16 and SQLite. The test database is built by running the Alembic migrations, the same way production builds it. They cover rating (baseline math, stacking credits, minimum premium, referral, decline, determinism), claims triage (priority, routing, SIU and coverage flags), API behavior (validation, audit writes, cross-record lookups), role enforcement (401 and 403 cases), batch rating, the portfolio summary, rule versioning (stored decisions re-run under their stored version give the same result, even after a newer version ships), and migrations (the database is at head, the models match the migrations, and downgrade then upgrade round-trips).
 
 CI applies the migrations to a Postgres 16 service container, runs `alembic check`, runs the backend tests there, and builds the frontend (`.github/workflows/ci.yml`).
 
@@ -97,7 +99,7 @@ Submissions with the audit trail for a declined risk:
       app/
         rating.py        pure rating engine, returns factors and reasons
         claims.py        pure triage engine
-        rules/           versioned rule file
+        rules/           one JSON file per rule version, plus CURRENT
         main.py          FastAPI routes and audit writes
         models.py        SQLAlchemy models (JSON columns work on Postgres and SQLite)
       alembic/           schema migrations (versions/0001_initial_schema.py, ...)

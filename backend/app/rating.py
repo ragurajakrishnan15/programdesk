@@ -7,11 +7,15 @@ Rules live in a versioned JSON file; the version is stamped on every decision.
 
 import json
 import math
+import re
 from dataclasses import asdict, dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
-RULES_PATH = Path(__file__).parent / "rules" / "rating_v1.json"
+# One file per rule version (rules/<version>.json), never edited once a decision
+# has used it. rules/CURRENT names the version that new decisions use.
+RULES_DIR = Path(__file__).parent / "rules"
+_VERSION_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._-]*$")
 
 
 class Decision:
@@ -20,9 +24,33 @@ class Decision:
     DECLINE = "decline"
 
 
+def current_version(rules_dir: Path | str | None = None) -> str:
+    """The rule version new decisions use, read from rules/CURRENT."""
+    return (Path(rules_dir or RULES_DIR) / "CURRENT").read_text().strip()
+
+
 @lru_cache(maxsize=None)
-def load_rules(path: str | None = None) -> dict:
-    return json.loads(Path(path or RULES_PATH).read_text())
+def _read(path: str) -> dict:
+    return json.loads(Path(path).read_text())
+
+
+def load_rules(version: str | None = None, rules_dir: Path | str | None = None) -> dict:
+    """Load a rule set by version; with no version, the current one.
+
+    Passing a decision's stored rule_version reproduces that decision exactly,
+    even after newer rule versions have been added.
+    """
+    folder = Path(rules_dir or RULES_DIR)
+    version = version or current_version(folder)
+    if not _VERSION_RE.match(version):
+        raise ValueError(f"Invalid rule version {version!r}")
+    path = folder / f"{version}.json"
+    if not path.is_file():
+        raise LookupError(f"No rule file for version {version}")
+    rules = _read(str(path))
+    if rules["version"] != version:
+        raise ValueError(f"{path.name} declares version {rules['version']}, expected {version}")
+    return rules
 
 
 @dataclass
