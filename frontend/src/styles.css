@@ -74,6 +74,9 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 .pill.good { background: var(--good); }
 .pill.warn { background: var(--warn); }
 .pill.bad { background: var(--bad); }
+.pill.neutral { background: var(--muted); }
+/* Back-test tables share fixed column widths so tier, class and state line up. */
+table.backtest { table-layout: fixed; margin-top: 12px; }
 
 .error {
   background: #fdecee; color: var(--bad); border-radius: 10px;
