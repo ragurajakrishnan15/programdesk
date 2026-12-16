@@ -96,7 +96,7 @@ def test_original_rating_is_unchanged_after_resolution():
     after = client.get(f"/api/submissions/{sub['id']}", headers=UW).json()
     assert after["decision"] == "refer" and after["premium"] is None
     assert after["resolution"]["premium"] == 9000.0
-    skip = {"resolution", "created_at"}  # SQLite returns created_at without its UTC offset
+    skip = {"resolution", "created_at", "bindable"}  # bindable follows the resolution; SQLite returns created_at without its UTC offset
     assert {k: v for k, v in after.items() if k not in skip} == {k: v for k, v in sub.items() if k not in skip}
     assert sub["resolution"] is None
     listed = next(s for s in client.get("/api/submissions", headers=UW).json() if s["id"] == sub["id"])

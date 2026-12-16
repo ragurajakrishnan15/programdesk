@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
-from sqlalchemy import JSON, DateTime, Float, Integer, String
+from sqlalchemy import JSON, Date, DateTime, Float, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -46,6 +46,25 @@ class ReferralResolution(Base):
     premium: Mapped[float | None] = mapped_column(Float, nullable=True)
     reason: Mapped[str] = mapped_column(String(500))
     decided_by: Mapped[str] = mapped_column(String(200))
+    rule_version: Mapped[str] = mapped_column(String(32))
+
+
+class Policy(Base):
+    """A quote bound into a policy by an underwriter. One per submission; the rating is never edited."""
+
+    __tablename__ = "policies"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    policy_number: Mapped[str] = mapped_column(String(20), unique=True)
+    submission_id: Mapped[str] = mapped_column(String(32), unique=True, index=True)
+    broker_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    premium: Mapped[float] = mapped_column(Float)
+    premium_source: Mapped[str] = mapped_column(String(12))  # "rated" or "underwriter"
+    tier: Mapped[str | None] = mapped_column(String(2), nullable=True)
+    effective_date: Mapped[date] = mapped_column(Date)
+    expiration_date: Mapped[date] = mapped_column(Date)
+    bound_by: Mapped[str] = mapped_column(String(200))
     rule_version: Mapped[str] = mapped_column(String(32))
 
 

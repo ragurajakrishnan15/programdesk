@@ -1,79 +1,129 @@
-import { useState } from "react";
-import { getApiKey, isToken, setApiKey, tokenClaims } from "./api.js";
-import Underwriting from "./components/Underwriting.jsx";
-import Submissions from "./components/Submissions.jsx";
-import Referrals from "./components/Referrals.jsx";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { clearApiKey, getApiKey, getDesk, getRules, setApiKey } from "./api.js";
+import { identityOf } from "./lib/identity.js";
+import { RoleContext, RulesContext } from "./lib/ui.jsx";
+import { DATA_CHANGED, ToastProvider } from "./toast.jsx";
 import Claims from "./components/Claims.jsx";
+import Desk from "./components/Desk.jsx";
+import Policies from "./components/Policies.jsx";
 import Portfolio from "./components/Portfolio.jsx";
+import Referrals from "./components/Referrals.jsx";
+import Rules from "./components/Rules.jsx";
+import SignIn from "./components/SignIn.jsx";
+import Submissions from "./components/Submissions.jsx";
+import Underwriting from "./components/Underwriting.jsx";
 
-const TABS = [
-  { id: "underwriting", label: "Underwriting", View: Underwriting },
+// Nav follows the workflow: intake, decide, bind, service, report, rules.
+const VIEWS = [
+  { id: "desk", label: "Desk", View: Desk },
+  { id: "new", label: "New submission", View: Underwriting },
   { id: "submissions", label: "Submissions", View: Submissions },
   { id: "referrals", label: "Referrals", View: Referrals },
-  { id: "claims", label: "Claims triage", View: Claims },
+  { id: "policies", label: "Policies", View: Policies },
+  { id: "claims", label: "Claims", View: Claims },
   { id: "portfolio", label: "Portfolio", View: Portfolio },
+  { id: "rules", label: "Rules", View: Rules },
 ];
 
-const ROLE_HINT = {
-  "dev-underwriter-key": "underwriter",
-  "dev-adjuster-key": "adjuster",
-  "dev-auditor-key": "auditor",
-};
+// The current page lives in location.hash ("#/policies/42") so a refresh keeps it.
+function parseHash() {
+  const [view, id] = location.hash.replace(/^#\/?/, "").split("/");
+  return { view: VIEWS.some((v) => v.id === view) ? view : "desk", id: id ? decodeURIComponent(id) : undefined };
+}
 
-function whoAmI(value) {
-  const v = value.trim();
-  if (!v) return "not signed in";
-  if (isToken(v)) {
-    const c = tokenClaims(v);
-    if (!c) return "token";
-    const scope = c.broker_id === "*" ? "all brokers" : c.broker_id ?? "no broker";
-    return `${c.role ?? "no role"} · ${scope}`;
-  }
-  return ROLE_HINT[v] ? `${ROLE_HINT[v]} · demo key` : "custom key";
+function useRoute() {
+  const [route, setRoute] = useState(parseHash);
+  useEffect(() => {
+    const on = () => setRoute(parseHash());
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  return route;
 }
 
 export default function App() {
-  const [tab, setTab] = useState("underwriting");
   const [key, setKey] = useState(getApiKey());
-  const View = TABS.find((t) => t.id === tab).View;
+  const route = useRoute();
+  const [rules, setRules] = useState(null);
+  const [openReferrals, setOpenReferrals] = useState(null);
+  const main = useRef(null);
 
-  const save = (value) => {
+  const signIn = (value) => {
     setApiKey(value);
     setKey(value.trim());
+    location.hash = "#/desk";
+  };
+  const signOut = () => {
+    clearApiKey();
+    setKey("");
+    setRules(null);
+    setOpenReferrals(null);
+    location.hash = "";
   };
 
+  useEffect(() => {
+    if (!key) return;
+    getRules().then(setRules).catch((e) => setRules({ error: e.message }));
+  }, [key]);
+
+  const refreshCounts = useCallback(() => {
+    if (!getApiKey()) return;
+    getDesk().then((d) => setOpenReferrals(d.open_referrals)).catch(() => setOpenReferrals(null));
+  }, []);
+  useEffect(() => {
+    refreshCounts();
+    window.addEventListener(DATA_CHANGED, refreshCounts);
+    return () => window.removeEventListener(DATA_CHANGED, refreshCounts);
+  }, [key, route.view, refreshCounts]);
+
+  // Move focus to the page when the view changes, so keyboard and screen reader users start at the top.
+  useEffect(() => {
+    if (!key) return;
+    main.current?.focus({ preventScroll: true });
+    // In the compact top menu, keep the current page's link in view.
+    document.querySelector('.sidebar [aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  }, [route.view, key]);
+
+  if (!key) return <SignIn onSignIn={signIn} />;
+
+  const who = identityOf(key);
+  const { View } = VIEWS.find((v) => v.id === route.view);
+
   return (
-    <div className="shell">
-      <header className="topbar">
-        <div>
-          <h1>ProgramDesk</h1>
-          <p className="muted">Program underwriting and claims triage, with an audit trail on every decision</p>
-        </div>
-        <div className="signin">
-          <input
-            placeholder="Demo key or access token"
-            value={key}
-            onChange={(e) => setKey(e.target.value)}
-            onBlur={(e) => save(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && save(e.target.value)}
-          />
-          <span className="muted small">{whoAmI(key)}</span>
-        </div>
-        <nav>
-          {TABS.map((t) => (
-            <button
-              key={t.id}
-              className={tab === t.id ? "tab active" : "tab"}
-              onClick={() => setTab(t.id)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </nav>
-      </header>
-      <main>
-        <View />
-      </main>
-    </div>
+    <ToastProvider>
+      <RoleContext.Provider value={who.role}>
+        <RulesContext.Provider value={rules}>
+          <div className="app">
+            <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to content</a>
+            <aside className="sidebar">
+              <a className="wordmark" href="#/desk">ProgramDesk</a>
+              <nav aria-label="Main">
+                <ul>
+                  {VIEWS.map((v) => (
+                    <li key={v.id}>
+                      <a href={`#/${v.id}`} aria-current={route.view === v.id ? "page" : undefined}>
+                        <span>{v.label}</span>
+                        {v.id === "referrals" && openReferrals > 0 && <span className="badge" aria-label={`${openReferrals} open`}>{openReferrals}</span>}
+                        {v.id === "rules" && rules?.version && <span className="nav-sub">{rules.version}</span>}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            </aside>
+            <div className="column">
+              <header className="topbar">
+                <span className="muted">Signed in</span>
+                <strong>{who.label}</strong>
+                <button type="button" className="btn small" onClick={signOut}>Sign out</button>
+              </header>
+              <main id="main" ref={main} tabIndex={-1}>
+                <View key={route.view} selectedId={route.id} />
+              </main>
+            </div>
+          </div>
+        </RulesContext.Provider>
+      </RoleContext.Provider>
+    </ToastProvider>
   );
 }

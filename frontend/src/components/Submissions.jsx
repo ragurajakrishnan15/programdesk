@@ -1,79 +1,139 @@
 import { useEffect, useState } from "react";
-import { getAuditTrail, listSubmissions } from "../api.js";
-import QuoteCard from "./QuoteCard.jsx";
+import { getAuditTrail, getSubmission, searchSubmissions } from "../api.js";
+import { DECISION_LABEL, DECISION_TONE, classShort, money, subjectLabel } from "../lib/format.js";
+import { Chip, DetailPane, Empty, ErrorNote, Loading, PageHead, Pager, useDebounced, useLoad, useRules } from "../lib/ui.jsx";
 import AuditTrail from "./AuditTrail.jsx";
+import BindPanel, { PolicyLink } from "./BindPanel.jsx";
+import QuoteCard from "./QuoteCard.jsx";
 
-const money = (n) => (n == null ? "n/a" : n.toLocaleString("en-US", { style: "currency", currency: "USD" }));
-const TONE = { quote: "good", refer: "warn", decline: "bad" };
+const PAGE = 25;
 
-export default function Submissions() {
-  const [rows, setRows] = useState([]);
-  const [selected, setSelected] = useState(null);
-  const [trail, setTrail] = useState([]);
-  const [error, setError] = useState("");
+export default function Submissions({ selectedId }) {
+  const rules = useRules();
+  const [q, setQ] = useState("");
+  const [decision, setDecision] = useState("");
+  const [cls, setCls] = useState("");
+  const [state, setState] = useState("");
+  const [offset, setOffset] = useState(0);
+  const search = useDebounced(q);
+
+  useEffect(() => setOffset(0), [search, decision, cls, state]);
+
+  const list = useLoad(
+    () => searchSubmissions({ q: search.trim(), decision, business_class: cls, state, limit: PAGE, offset }),
+    [search, decision, cls, state, offset]
+  );
+  const rows = list.data?.rows ?? [];
+  const filtered = Boolean(search || decision || cls || state);
+
+  return (
+    <>
+      <PageHead title="Submissions" />
+      <div className={`split wide ${selectedId ? "has-detail" : ""}`}>
+        <section className="panel flush">
+          <div className="filters">
+            <input type="search" aria-label="Search submissions" placeholder="Search business or ID" value={q} onChange={(e) => setQ(e.target.value)} />
+            <select aria-label="Filter by decision" value={decision} onChange={(e) => setDecision(e.target.value)}>
+              <option value="">All decisions</option>
+              <option value="quote">Quote</option>
+              <option value="refer">Refer</option>
+              <option value="decline">Decline</option>
+            </select>
+            <select aria-label="Filter by class" value={cls} onChange={(e) => setCls(e.target.value)}>
+              <option value="">All classes</option>
+              {rules?.classes && Object.entries(rules.classes).map(([k, c]) => <option key={k} value={k}>{c.label}</option>)}
+            </select>
+            <select aria-label="Filter by state" value={state} onChange={(e) => setState(e.target.value)}>
+              <option value="">All states</option>
+              {rules?.states?.map((s) => <option key={s}>{s}</option>)}
+            </select>
+          </div>
+          <ErrorNote onRetry={list.reload}>{list.error}</ErrorNote>
+          {list.loading && !list.data && <Loading rows={6} label="Loading submissions" />}
+          {list.data && rows.length === 0 && (
+            <Empty title={filtered ? "No submissions match these filters" : "No submissions yet"}>
+              {filtered ? "Clear a filter or search for a different name." : "Rate a risk from New submission, or run scripts/seed_demo.py."}
+            </Empty>
+          )}
+          {rows.length > 0 && (
+            <div className="table-wrap" aria-busy={list.loading}>
+              <table className="table list stack">
+                <thead>
+                  <tr><th>Business</th><th>Class</th><th>State</th><th>Decision</th><th className="num">Premium</th></tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id} className={selectedId === r.id ? "selected" : ""} onClick={() => { location.hash = `#/submissions/${r.id}`; }}>
+                      <td className="c-main">
+                        <a href={`#/submissions/${r.id}`} className="row-link nowrap" aria-current={selectedId === r.id ? "true" : undefined}>{r.business_name}</a>
+                        <div className="muted small">{r.broker_id ?? "No broker"}</div>
+                      </td>
+                      <td className="nowrap c-hide">{classShort(r.business_class)}</td>
+                      <td className="c-hide">{r.state}</td>
+                      <td className="c-chip">
+                        {r.policy ? (
+                          <a href={`#/policies/${r.policy.id}`} className="pill ledger" title={r.policy.policy_number} onClick={(e) => e.stopPropagation()}>Bound</a>
+                        ) : (
+                          <Chip tone={DECISION_TONE[r.decision]}>{DECISION_LABEL[r.decision]}</Chip>
+                        )}
+                      </td>
+                      <td className="num c-num">{money(r.premium)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {list.data && <Pager offset={offset} limit={PAGE} total={list.data.total} onChange={setOffset} />}
+        </section>
+
+        <DetailPane active={selectedId} backHref="#/submissions">
+          {selectedId ? <Detail id={selectedId} onChanged={list.reload} /> : (
+            <section className="panel"><Empty title="Select a submission">Its rating worksheet, decision and audit trail appear here.</Empty></section>
+          )}
+        </DetailPane>
+      </div>
+    </>
+  );
+}
+
+function Detail({ id, onChanged }) {
+  const sub = useLoad(() => getSubmission(id), [id]);
+  const [trail, setTrail] = useState(null);
+  const [trailError, setTrailError] = useState("");
 
   useEffect(() => {
-    listSubmissions().then(setRows).catch((e) => setError(e.message));
-  }, []);
+    let live = true;
+    setTrail(null);
+    setTrailError("");
+    getAuditTrail(id).then((t) => live && setTrail(t)).catch((e) => live && (setTrail([]), setTrailError(e.message)));
+    return () => { live = false; };
+  }, [id, sub.data?.policy?.id]);
 
-  async function open(row) {
-    setSelected(row);
-    setTrail([]);
-    try {
-      setTrail(await getAuditTrail(row.id));
-    } catch (e) {
-      setError(e.message);
-    }
-  }
-
-  const PAGE = 25;
+  if (sub.loading && !sub.data) return <section className="panel"><Loading rows={5} label="Loading submission" /></section>;
+  if (sub.error) return <ErrorNote onRetry={sub.reload}>{sub.error}</ErrorNote>;
+  const s = sub.data;
   return (
-    <div className="grid wide">
-      <section className="card">
-        <h2>Submissions</h2>
-        {error && <div className="error">{error}</div>}
-        {rows.length === 0 ? (
-          <p className="muted">No submissions yet. Rate one or run the seed script.</p>
+    <>
+      <QuoteCard result={s}>
+        {s.resolution && (
+          <div className="decision-note">
+            <h3 className="sub">Underwriter decision</h3>
+            <p>
+              {s.resolution.decision === "quote" ? "Approved" : "Declined"}
+              {s.resolution.premium != null && ` at ${money(s.resolution.premium)}`}. {s.resolution.reason}
+            </p>
+            <p className="muted small">Decided by {subjectLabel(s.resolution.decided_by)}</p>
+          </div>
+        )}
+        {s.policy ? (
+          <p className="bind done">Bound as policy <PolicyLink policy={s.policy} />.</p>
         ) : (
-          <table>
-            <thead>
-              <tr><th>Business</th><th>Broker</th><th>Class</th><th>State</th><th>Decision</th><th className="num">Premium</th></tr>
-            </thead>
-            <tbody>
-              {rows.slice(0, PAGE).map((r) => (
-                <tr key={r.id} className={`clickable ${selected?.id === r.id ? "selected" : ""}`} onClick={() => open(r)}>
-                  <td>{r.business_name}</td>
-                  <td className="muted">{r.broker_id ?? "—"}</td>
-                  <td>{r.business_class.replace(/_/g, " ")}</td>
-                  <td>{r.state}</td>
-                  <td><span className={`pill ${TONE[r.decision]}`}>{r.decision}</span></td>
-                  <td className="num">{money(r.premium)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          s.bindable && <BindPanel submissionId={s.id} onBound={() => { sub.reload(); onChanged(); }} />
         )}
-        {rows.length > PAGE && (
-          <p className="muted small">Showing the latest {PAGE} of {rows.length} submissions.</p>
-        )}
-      </section>
-
-      <section>
-        {selected ? (
-          <>
-            <QuoteCard result={selected} />
-            {selected.resolution && (
-              <p className="card">
-                Underwriter decision: {selected.resolution.decision}{" "}
-                {selected.resolution.premium != null && money(selected.resolution.premium)} — {selected.resolution.reason}
-              </p>
-            )}
-            <AuditTrail events={trail} />
-          </>
-        ) : (
-          <div className="card muted">Select a submission to see its rating and audit trail.</div>
-        )}
-      </section>
-    </div>
+      </QuoteCard>
+      <ErrorNote>{trailError}</ErrorNote>
+      <AuditTrail events={trail} />
+    </>
   );
 }

@@ -45,7 +45,7 @@ describe("QuoteCard", () => {
         result={{ ...base, decision: "decline", reasons: ["State is outside footprint", "Class not in appetite"] }}
       />
     );
-    expect(screen.getByText("DECLINE")).toBeInTheDocument();
+    expect(screen.getByText("Decline")).toBeInTheDocument();
     expect(screen.getByText("State is outside footprint")).toBeInTheDocument();
     expect(screen.getByText("Class not in appetite")).toBeInTheDocument();
     expect(screen.queryByText("Annual premium")).not.toBeInTheDocument();

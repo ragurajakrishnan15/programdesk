@@ -1,17 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import { listReferrals, resolveReferral } from "../api.js";
+import { classShort, money, referralLabel, subjectLabel } from "../lib/format.js";
+import { Chip, DetailPane, Empty, ErrorNote, Field, Loading, PageHead, PAGE_SIZE, Pager, canDecide, useRole } from "../lib/ui.jsx";
+import { useToast } from "../toast.jsx";
+import BindPanel from "./BindPanel.jsx";
+import Worksheet from "./Worksheet.jsx";
 
-const money = (n) => (n == null ? "n/a" : n.toLocaleString("en-US", { style: "currency", currency: "USD" }));
 const EMPTY = { decision: "quote", premium: "", reason: "" };
 
 export default function Referrals() {
   const [status, setStatus] = useState("open");
-  const [rows, setRows] = useState([]);
+  const [rows, setRows] = useState(null);
   const [selected, setSelected] = useState(null);
   const [form, setForm] = useState(EMPTY);
   const [error, setError] = useState("");
   const [done, setDone] = useState(null);
+  const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(false);
+  const toast = useToast();
+  const role = useRole();
 
   const load = useCallback(() => {
     setError("");
@@ -26,6 +33,8 @@ export default function Referrals() {
   useEffect(() => {
     setSelected(null);
     setDone(null);
+    setRows(null);
+    setOffset(0);
     load();
   }, [load]);
 
@@ -44,7 +53,8 @@ export default function Referrals() {
       const body = { decision: form.decision, reason: form.reason };
       if (form.decision === "quote") body.premium = Number(form.premium);
       const res = await resolveReferral(selected.id, body);
-      setDone({ name: selected.business_name, res });
+      setDone({ id: selected.id, name: selected.business_name, res });
+      toast.success(form.decision === "quote" ? "Referral approved" : "Referral declined");
       setSelected(null);
       load();
     } catch (err) {
@@ -56,123 +66,122 @@ export default function Referrals() {
 
   const resolved = status === "resolved";
   return (
-    <div className="grid wide">
-      <section className="card">
-        <div className="row between">
-          <h2>Referral queue</h2>
-          <select value={status} onChange={(e) => setStatus(e.target.value)} style={{ width: "auto" }}>
-            <option value="open">Open</option>
-            <option value="resolved">Resolved</option>
-          </select>
-        </div>
-        {error && <div className="error">{error}</div>}
-        {done && (
-          <p className="muted">
-            {done.name}: {done.res.decision === "quote" ? `approved at ${money(done.res.premium)}` : "declined"}.
-            Logged in the audit trail.
-          </p>
-        )}
-        {rows.length === 0 ? (
-          <p className="muted">{resolved ? "No resolved referrals yet." : "No open referrals."}</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Business</th><th>Broker</th><th>Class</th><th>State</th>
-                <th>{resolved ? "Decision" : "Why referred"}</th>
-                {resolved && <th className="num">Premium</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} className={`clickable ${selected?.id === r.id ? "selected" : ""}`} onClick={() => pick(r)}>
-                  <td>{r.business_name}</td>
-                  <td className="muted">{r.broker_id ?? "—"}</td>
-                  <td>{r.business_class.replace(/_/g, " ")}</td>
-                  <td>{r.state}</td>
-                  <td>{resolved ? r.resolution?.decision : r.reasons[0]}</td>
-                  {resolved && <td className="num">{money(r.resolution?.premium)}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </section>
-
-      <section>
-        {selected ? (
-          <>
-            <div className="card">
-              <h2>{selected.business_name}</h2>
-              <h3>Why referred</h3>
-              <ul>{selected.reasons.map((r, i) => <li key={i}>{r}</li>)}</ul>
-              {selected.factors?.length > 0 && (
-                <table>
-                  <thead><tr><th>Factor</th><th>Reason</th><th className="num">Multiplier</th></tr></thead>
-                  <tbody>
-                    {selected.factors.map((f) => (
-                      <tr key={f.name}>
-                        <td>{f.name.replace(/_/g, " ")}</td>
-                        <td>{f.reason}</td>
-                        <td className="num">{f.multiplier.toFixed(3)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              {selected.base_premium != null && selected.composite != null && (
-                <p>
-                  Engine indicated {money(Math.round(selected.base_premium * selected.composite * 100) / 100)}{" "}
-                  <span className="muted small">(base {money(selected.base_premium)} x composite {selected.composite})</span>
-                </p>
-              )}
-              <p className="muted small">Submission {selected.id} · Rule version {selected.rule_version}</p>
+    <>
+      <PageHead title="Referrals">
+        <select aria-label="Referral status" value={status} onChange={(e) => setStatus(e.target.value)}>
+          <option value="open">Open</option>
+          <option value="resolved">Resolved</option>
+        </select>
+      </PageHead>
+      <div className={`split wide ${selected ? "has-detail" : ""}`}>
+        <section className="panel flush">
+          <ErrorNote onRetry={load}>{!selected && error}</ErrorNote>
+          {done && (
+            <div className="bind done">
+              <p>
+                <strong>{done.name}</strong>: {done.res.decision === "quote" ? `approved at ${money(done.res.premium)}` : "declined"}.
+                Logged in the audit trail.
+              </p>
+              {done.res.decision === "quote" && <BindPanel submissionId={done.id} />}
             </div>
+          )}
+          {rows === null && <Loading rows={5} label="Loading referrals" />}
+          {rows?.length === 0 && !error && (
+            <Empty title={resolved ? "No resolved referrals yet" : "No open referrals"}>
+              {resolved ? "Decisions you record on referrals are listed here." : "Risks the engine cannot price on its own land here for an underwriter."}
+            </Empty>
+          )}
+          {rows?.length > 0 && (
+            <div className="table-wrap">
+              <table className="table list stack">
+                <thead>
+                  <tr>
+                    <th>Business</th><th>Class</th><th>State</th>
+                    <th>{resolved ? "Decision" : "Why referred"}</th>
+                    {resolved && <th className="num">Premium</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.slice(offset, offset + PAGE_SIZE).map((r) => (
+                    <tr key={r.id} className={selected?.id === r.id ? "selected" : ""} onClick={() => pick(r)}>
+                      <td className="c-main">
+                        <button type="button" className="row-link nowrap" aria-current={selected?.id === r.id ? "true" : undefined}>{r.business_name}</button>
+                        <div className="muted small">{r.broker_id ?? "No broker"}</div>
+                      </td>
+                      <td className="nowrap c-hide">{classShort(r.business_class)}</td>
+                      <td className="c-hide">{r.state}</td>
+                      <td className="c-chip nowrap">{resolved ? r.resolution?.decision : referralLabel(r.reasons)}</td>
+                      {resolved && <td className="num c-num">{money(r.resolution?.premium)}</td>}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {rows?.length > 0 && <Pager offset={offset} limit={PAGE_SIZE} total={rows.length} onChange={setOffset} />}
+        </section>
 
-            {resolved ? (
-              <div className="card">
-                <h3>Underwriter decision</h3>
-                <p>
-                  {selected.resolution.decision}
-                  {selected.resolution.premium != null && ` at ${money(selected.resolution.premium)}`}
-                  {selected.resolution.indicated_premium != null &&
-                    ` (engine indicated ${money(selected.resolution.indicated_premium)})`}
-                </p>
-                <p>{selected.resolution.reason}</p>
-                <p className="muted small">Decided by {selected.resolution.decided_by}</p>
-              </div>
-            ) : (
-              <form className="card" onSubmit={submit}>
-                <h3>Underwriter decision</h3>
-                <label>
-                  Decision
-                  <select value={form.decision} onChange={(e) => setForm({ ...form, decision: e.target.value })}>
-                    <option value="quote">Approve with a premium</option>
-                    <option value="decline">Decline</option>
-                  </select>
-                </label>
-                {form.decision === "quote" && (
-                  <label>
-                    Premium (USD)
-                    <input type="number" min="0.01" step="0.01" required value={form.premium}
-                      onChange={(e) => setForm({ ...form, premium: e.target.value })} />
-                  </label>
-                )}
-                <label>
-                  Reason (at least 10 characters)
-                  <textarea rows={3} required maxLength={500} value={form.reason}
-                    onChange={(e) => setForm({ ...form, reason: e.target.value })} />
-                </label>
-                <button className="primary" disabled={busy}>
-                  {form.decision === "quote" ? "Approve referral" : "Decline referral"}
-                </button>
-              </form>
-            )}
-          </>
-        ) : (
-          <div className="card muted">Select a referral to review it and record a decision.</div>
-        )}
-      </section>
-    </div>
+        <DetailPane active={selected?.id} onBack={() => setSelected(null)}>
+          {selected ? (
+            <>
+              <section className="panel">
+                <div className="panel-head">
+                  <div>
+                    <h2>{selected.business_name}</h2>
+                    <p className="muted small">Submission {selected.id}</p>
+                  </div>
+                  <Chip tone="warn">Refer</Chip>
+                </div>
+                <Worksheet result={selected} />
+              </section>
+
+              {resolved ? (
+                <section className="panel">
+                  <h3>Underwriter decision</h3>
+                  <p>
+                    {selected.resolution.decision}
+                    {selected.resolution.premium != null && ` at ${money(selected.resolution.premium)}`}
+                    {selected.resolution.indicated_premium != null &&
+                      ` (engine indicated ${money(selected.resolution.indicated_premium)})`}
+                  </p>
+                  <p>{selected.resolution.reason}</p>
+                  <p className="muted small">Decided by {subjectLabel(selected.resolution.decided_by)}</p>
+                </section>
+              ) : !canDecide(role) ? (
+                <section className="panel"><p className="muted">Deciding referrals needs the underwriter role.</p></section>
+              ) : (
+                <form className="panel form" onSubmit={submit}>
+                  <h3>Underwriter decision</h3>
+                  <Field label="Decision">
+                    <select value={form.decision} onChange={(e) => setForm({ ...form, decision: e.target.value })}>
+                      <option value="quote">Approve with a premium</option>
+                      <option value="decline">Decline</option>
+                    </select>
+                  </Field>
+                  {form.decision === "quote" && (
+                    <Field label="Premium (USD)">
+                      <input type="number" min="0.01" step="0.01" required value={form.premium}
+                        onChange={(e) => setForm({ ...form, premium: e.target.value })} />
+                    </Field>
+                  )}
+                  <Field label="Reason (at least 10 characters)" hint="Recorded in the audit trail with the rule version.">
+                    <textarea rows={3} required maxLength={500} value={form.reason}
+                      onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+                  </Field>
+                  <ErrorNote>{error}</ErrorNote>
+                  <div className="form-foot">
+                    <button className="btn primary" disabled={busy}>
+                      {form.decision === "quote" ? "Approve referral" : "Decline referral"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </>
+          ) : (
+            <section className="panel"><Empty title="Select a referral">Review why it was referred, then record your decision.</Empty></section>
+          )}
+        </DetailPane>
+      </div>
+    </>
   );
 }

@@ -34,7 +34,7 @@ describe("Referrals", () => {
   it("renders the open queue with the referral reason", async () => {
     render(<Referrals />);
     expect(await screen.findByText("Tier D Diner")).toBeInTheDocument();
-    expect(screen.getByText(/above the C-tier ceiling/)).toBeInTheDocument();
+    expect(screen.getByText("Tier D (2.59)")).toBeInTheDocument();
     expect(listReferrals).toHaveBeenCalledWith("open");
   });
 
