@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { getPortfolio } from "../api.js";
+import { getBacktest, getPortfolio } from "../api.js";
 
 const money = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const CLASS_LABEL = { restaurant: "Restaurant", fitness_center: "Fitness center", power_generation: "Power generation" };
@@ -79,7 +79,69 @@ export default function Portfolio() {
           ))}
         </section>
       </div>
+
+      <Backtest />
     </div>
+  );
+}
+
+const SIGNAL = {
+  above_book: ["bad", "above book"],
+  below_book: ["warn", "below book"],
+  in_line: ["good", "in line"],
+  low_credibility: ["", "low credibility"],
+};
+const DIMENSIONS = [
+  ["by_tier", "Tier", (k) => `Tier ${k}`],
+  ["by_business_class", "Class", (k) => CLASS_LABEL[k] ?? k],
+  ["by_state", "State", (k) => k],
+];
+
+// Read-only pricing back-test on SYNTHETIC losses. It reports; it never changes a rate.
+function Backtest() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    getBacktest().then(setData).catch((e) => setError(e.message));
+  }, []);
+
+  if (error) return <div className="error">{error}</div>;
+  if (!data) return null;
+
+  return (
+    <section className="card">
+      <h2>Pricing back-test</h2>
+      <p className="muted small">
+        {data.label} Seed {data.seed}, rules {data.rule_versions.join(", ") || "none"}. Book loss ratio{" "}
+        {data.book.loss_ratio.toFixed(3)} on {data.book.policies} quoted policies and {data.book.claims} claims.
+        Relativity is the segment loss ratio divided by the book loss ratio. If pricing is right, it sits near 1.00.
+        This report never changes a rate.
+      </p>
+      {data.book.policies === 0 ? (
+        <p className="muted">No quoted policies yet. Rate some risks or run the seed script.</p>
+      ) : (
+        DIMENSIONS.map(([key, title, label]) => (
+          <table key={key}>
+            <thead>
+              <tr><th>{title}</th><th className="num">Policies</th><th className="num">Claims</th><th className="num">Loss ratio</th><th className="num">Relativity</th><th>Signal</th></tr>
+            </thead>
+            <tbody>
+              {data[key].map((r) => (
+                <tr key={r.segment}>
+                  <td>{label(r.segment)}</td>
+                  <td className="num">{r.policies}</td>
+                  <td className="num">{r.claims}</td>
+                  <td className="num">{r.loss_ratio.toFixed(3)}</td>
+                  <td className="num">{r.relativity.toFixed(2)}</td>
+                  <td><span className={`pill ${SIGNAL[r.signal][0]}`}>{SIGNAL[r.signal][1]}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ))
+      )}
+    </section>
   );
 }
 

@@ -1,0 +1,13 @@
+{
+  "_comment": "SYNTHETIC. Assumptions for generating fake loss experience for the pricing back-test demo. These are not rates and are never read by the rating engine. The deviations below are planted on purpose so the back-test has something to find.",
+  "label": "Synthetic loss experience, seeded. Not real data.",
+  "version": "synthetic-world-1",
+  "base_loss_ratio": 0.6,
+  "claim_frequency": 0.3,
+  "severity_sigma": 1.0,
+  "planted_deviations": {
+    "state": {"NY": 1.25},
+    "business_class": {"power_generation": 0.8},
+    "tier": {"C": 1.3}
+  }
+}
