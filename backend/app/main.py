@@ -7,7 +7,9 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import func, select
+from alembic.config import Config as AlembicConfig
+from alembic.script import ScriptDirectory
+from sqlalchemy import func, select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -15,7 +17,7 @@ from . import models, rating as rating_mod, schemas
 from .auth import Principal, require
 from .backtest import backtest
 from .claims import triage
-from .db import get_db
+from .db import engine, get_db
 from .rating import Decision, current_version, load_rules, rate
 from .synthetic_losses import load_world, simulate_losses
 
@@ -211,6 +213,55 @@ def _create_submission(db: Session, body: schemas.SubmissionIn, who: Principal) 
 @app.get("/api/health")
 def health():
     return {"status": "ok", "rule_version": load_rules()["version"]}
+
+
+_APP_DIR = os.path.dirname(os.path.abspath(__file__))
+
+
+def _alembic_head() -> str | None:
+    """The newest revision in the migration scripts (backend/alembic/versions)."""
+    cfg = AlembicConfig(os.path.join(_APP_DIR, "..", "alembic.ini"))
+    return ScriptDirectory.from_config(cfg).get_current_head()
+
+
+@app.get("/api/system")
+def system_info(db: Session = Depends(get_db), who: Principal = Depends(require("submissions:read"))):
+    """Where the data lives: database engine, migration state and row counts.
+
+    Every table has a broker_id column, so counts use the same `_scoped` filter as the
+    list endpoints. A broker-scoped caller sees only its own counts and audit events.
+    """
+    dialect = engine.dialect.name
+    version = db.scalar(text("select sqlite_version()" if dialect == "sqlite" else "select version()"))
+    if dialect == "sqlite":
+        version = f"SQLite {version}"
+    else:
+        version = " ".join(str(version).split()[:2])  # "PostgreSQL 16.4"
+    try:
+        revision = db.scalar(text("select version_num from alembic_version"))
+    except Exception:  # table missing: database was never migrated
+        db.rollback()
+        revision = None
+    head = _alembic_head()
+    tables = [
+        {"table": m.__tablename__,
+         "rows": db.scalar(_scoped(select(func.count()).select_from(m), m, who))}
+        for m in (models.Submission, models.ReferralResolution, models.Policy,
+                  models.Claim, models.AuditEvent)
+    ]
+    latest = db.scalars(_scoped(select(models.AuditEvent), models.AuditEvent, who)
+                        .order_by(models.AuditEvent.id.desc()).limit(5))
+    return {
+        "database": {"dialect": dialect, "version": version},
+        "migration": {"revision": revision, "head": head, "up_to_date": revision == head},
+        "rule_version": load_rules()["version"],
+        "tables": tables,
+        "latest_audit_events": [
+            {"id": e.id, "created_at": e.created_at.isoformat(), "entity_type": e.entity_type,
+             "action": e.action, "rule_version": e.rule_version}
+            for e in latest
+        ],
+    }
 
 
 @app.get("/api/rules")
@@ -459,7 +510,8 @@ def _summary(ev: models.AuditEvent, sub_names: dict[str, str]) -> str:
         return f"Bound {out.get('policy_number')} for {name}"
     if ev.action == "triaged":
         loss = _LOSS_LABEL.get(inp.get("loss_type"), str(inp.get("loss_type", "")).replace("_", " "))
-        return f"Triaged a {loss} claim: {out.get('priority')}, {str(out.get('route', '')).replace('_', ' ')}"
+        article = "an" if loss[:1].lower() in "aeiou" else "a"
+        return f"Triaged {article} {loss} claim: {out.get('priority')}, {str(out.get('route', '')).replace('_', ' ')}"
     return f"{ev.action} on {ev.entity_type}"
 
 

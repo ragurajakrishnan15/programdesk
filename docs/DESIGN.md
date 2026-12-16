@@ -74,6 +74,36 @@ List and detail views use a two-column master/detail layout on wide screens and 
 4. Real states. Every list has a loading state, an empty state that tells you what to do, and an error state.
 5. Accessible by default: visible focus rings, keyboard-reachable rows, reduced motion respected, and status never shown by color alone.
 
+## Public site (landing page)
+
+The workstation is for people who already work in it. The public page answers a different question for a first-time visitor, such as a broker, a carrier or an engineer: what does this do, and why trust its numbers?
+
+It uses the same tokens and the same single typeface as the app, so the site and the product read as one thing. It must not borrow the look of any real MGA's site. Common insurtech choices, such as a dark hero, a serif display face, a warm cream background and pastel section bands, are deliberately avoided.
+
+The memorable element is the hero itself: a real rating worksheet that writes itself line by line on load. The base premium comes first, then each factor with its reason and running total, then the premium. It is the product's idea shown in motion once, and it does not repeat or loop. With reduced motion it renders complete.
+
+```
++--------------------------------------------------------------------------+
+| ProgramDesk            How it works  Appetite  Built with   [Open desk]  |
++--------------------------------------------------------------------------+
+| Program insurance,                 | Harbor Street Diner, NJ             |
+| priced in the open.                | Base   $2.4M revenue x 0.0045  10,800|
+|                                    | x1.350 $2M limit             14,580  |
+| One sentence of what it does.      | x1.120 NJ territory          16,329  |
+| [Open the workstation] [See how]   | ...                                  |
+|                                    | = Annual premium, tier B     12,741  |
++--------------------------------------------------------------------------+
+| How a program runs: 1 Submit  2 Rate  3 Refer  4 Bind  5 Claims  6 Audit  |  (a real sequence, so numbered)
+| What the program writes: live from the rule file                          |
+| Who it is for: brokers, underwriters, carriers, compliance                |
+| Inside the workstation: real screenshots                                  |
+| How it is built: stack, principles, tests, source link                    |
+| Footer: demo disclaimer                                                   |
++--------------------------------------------------------------------------+
+```
+
+The copy states only what is true of this project. There are no invented customer metrics, logos or testimonials. The footer says plainly that this is a demo project and not an insurer.
+
 ## Defaults rejected
 
 - Cream background with a serif and a clay accent: rejected. This is a working tool, and that palette reads as generic AI.

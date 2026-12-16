@@ -14,6 +14,101 @@ A small platform for running a specialty insurance program the way an MGA does. 
 - **Tested:** backend tests run on SQLite locally and Postgres 16 in CI, including a check that the migrations match the models. The frontend has Vitest component tests.
 - **Cloud-ready, not deployed:** Terraform for AWS (ECS Fargate, RDS, S3 + CloudFront) is written and validated in CI. It has not been applied, and the demo runs locally at no cost.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    B["Browser<br/>React + Vite"] -->|"REST + bearer JWT"| A["FastAPI API"]
+    O["OIDC provider"] -->|"issues JWTs"| B
+    A -->|"verifies signature via JWKS"| O
+    A -->|"SQLAlchemy"| P[("PostgreSQL 16")]
+    M["Alembic migrations"] -->|"apply the schema"| P
+    R["rules/&lt;version&gt;.json"] -->|"read by"| E["Pure rating and triage engines"]
+    A --> E
+```
+
+The five domain tables (all of them carry `broker_id`, which is how per-broker scoping works):
+
+```mermaid
+erDiagram
+    submissions ||--o| referral_resolutions : "resolved by"
+    submissions ||--o| policies : "bound into"
+    submissions ||--o{ claims : "optional link"
+    submissions ||--o{ audit_events : "entity_id"
+    claims ||--o{ audit_events : "entity_id"
+    submissions {
+        string id PK
+        string broker_id
+        string business_name
+        string state
+        string business_class
+        json payload
+        string decision
+        float premium
+        string tier
+        int risk_score
+        json result
+        string rule_version
+    }
+    referral_resolutions {
+        string id PK
+        string submission_id UK
+        string broker_id
+        string decision
+        float premium
+        string reason
+        string decided_by
+        string rule_version
+    }
+    policies {
+        string id PK
+        string policy_number UK
+        string submission_id UK
+        string broker_id
+        float premium
+        string premium_source
+        date effective_date
+        date expiration_date
+        string bound_by
+        string rule_version
+    }
+    claims {
+        string id PK
+        string submission_id
+        string broker_id
+        string loss_type
+        float reported_amount
+        string priority
+        string route
+        json payload
+        json result
+        string rule_version
+    }
+    audit_events {
+        int id PK
+        string entity_type
+        string entity_id
+        string broker_id
+        string action
+        string rule_version
+        json input
+        json output
+    }
+```
+
+`submission_id` links are plain columns, not database foreign keys.
+
+### See the data yourself
+
+With `docker compose up` running:
+
+```
+docker compose exec db psql -U programdesk -d programdesk -c "\dt"
+docker compose exec db psql -U programdesk -d programdesk -c "select business_name, decision, premium, rule_version from submissions order by created_at desc limit 5;"
+```
+
+The app shows the same thing in its **System** view (`#/system`): database engine and version, migration revision against head, live row counts per table, and the latest audit events, all limited to what the signed-in caller may see.
+
 ## What it does
 
 **Underwriting.** A broker-style submission (restaurant, fitness center, or power generation risk) is checked against appetite and footprint rules. Eligible risks are rated from a base exposure rate, then adjusted by named multiplicative factors: limit, state territory, loss history, business tenure, fire suppression, and monitored alarm. Every factor carries a reason string. The result is a quote, a referral to an underwriter, or a decline.
@@ -105,6 +200,7 @@ CI applies the migrations to a Postgres 16 service container, runs `alembic chec
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| GET | `/api/system` | Database engine and version, migration revision vs head, row counts per table, latest audit events; broker-scoped |
 | GET | `/api/health` | Liveness and current rule version |
 | GET | `/api/rules` | Classes, limits, and footprint for the UI |
 | POST | `/api/submissions` | Rate a risk, store it, write audit event |

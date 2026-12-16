@@ -4,12 +4,14 @@ import { identityOf } from "./lib/identity.js";
 import { RoleContext, RulesContext } from "./lib/ui.jsx";
 import { DATA_CHANGED, ToastProvider } from "./toast.jsx";
 import Claims from "./components/Claims.jsx";
+import Landing from "./landing/Landing.jsx";
 import Desk from "./components/Desk.jsx";
 import Policies from "./components/Policies.jsx";
 import Portfolio from "./components/Portfolio.jsx";
 import Referrals from "./components/Referrals.jsx";
 import Rules from "./components/Rules.jsx";
 import SignIn from "./components/SignIn.jsx";
+import System from "./components/System.jsx";
 import Submissions from "./components/Submissions.jsx";
 import Underwriting from "./components/Underwriting.jsx";
 
@@ -23,11 +25,18 @@ const VIEWS = [
   { id: "claims", label: "Claims", View: Claims },
   { id: "portfolio", label: "Portfolio", View: Portfolio },
   { id: "rules", label: "Rules", View: Rules },
+  { id: "system", label: "System", View: System },
 ];
 
 // The current page lives in location.hash ("#/policies/42") so a refresh keeps it.
+// "#/" (or an empty hash) and "#/home" are the public landing page; "#/signin" is the sign-in screen.
+// A hash that is not a route, such as the landing page's "#appetite" anchor, also stays on the landing page.
 function parseHash() {
-  const [view, id] = location.hash.replace(/^#\/?/, "").split("/");
+  const hash = location.hash;
+  if (hash !== "" && !hash.startsWith("#/")) return { view: "home" };
+  const [view, id] = hash.replace(/^#\/?/, "").split("/");
+  if (view === "" || view === "home") return { view: "home" };
+  if (view === "signin") return { view: "signin" };
   return { view: VIEWS.some((v) => v.id === view) ? view : "desk", id: id ? decodeURIComponent(id) : undefined };
 }
 
@@ -58,7 +67,7 @@ export default function App() {
     setKey("");
     setRules(null);
     setOpenReferrals(null);
-    location.hash = "";
+    location.hash = "#/";
   };
 
   useEffect(() => {
@@ -84,10 +93,12 @@ export default function App() {
     document.querySelector('.sidebar [aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
   }, [route.view, key]);
 
+  // The landing page is public: signed-out visitors start there, signed-in users can still read it.
+  if (route.view === "home") return <Landing signedIn={Boolean(key)} />;
   if (!key) return <SignIn onSignIn={signIn} />;
 
   const who = identityOf(key);
-  const { View } = VIEWS.find((v) => v.id === route.view);
+  const { View } = VIEWS.find((v) => v.id === route.view) ?? VIEWS[0];
 
   return (
     <ToastProvider>

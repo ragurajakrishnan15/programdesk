@@ -25,6 +25,7 @@ describe("sign-in", () => {
   });
 
   it("stores the demo key, names the identity in words and lands on the desk", async () => {
+    location.hash = "#/signin";
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: /Underwriter/ }));
     expect(localStorage.getItem("programdesk.apiKey")).toBe("dev-underwriter-key");
@@ -34,6 +35,7 @@ describe("sign-in", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(localStorage.getItem("programdesk.apiKey")).toBeNull();
-    expect(screen.getByRole("heading", { name: "Sign in" })).toBeInTheDocument();
+    // Signing out returns to the public landing page.
+    expect(await screen.findByRole("heading", { level: 1, name: /priced in the open/ })).toBeInTheDocument();
   });
 });

@@ -53,6 +53,17 @@ def test_open_queue_lists_only_referrals():
 
 def test_queue_is_oldest_first():
     first, second = make(LOSS_REFER), make(LOSS_REFER)
+    # Two quick API calls can share a timestamp, and equal timestamps fall back to id order.
+    # Pin the times so the test checks the ordering rule, not the clock's resolution.
+    from datetime import datetime, timedelta, timezone
+
+    from app import models
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        base = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        db.get(models.Submission, second["id"]).created_at = base + timedelta(seconds=1)
+        db.get(models.Submission, first["id"]).created_at = base
+        db.commit()
     order = [r["id"] for r in client.get("/api/referrals", headers=UW).json()]
     assert order.index(first["id"]) < order.index(second["id"])
 

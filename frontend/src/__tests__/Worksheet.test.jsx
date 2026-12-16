@@ -86,4 +86,19 @@ describe("Worksheet", () => {
     expect(screen.getByText(/meets the referral threshold/)).toBeInTheDocument();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
   });
+
+  it("shows an underwriter-set premium with the reason and who decided when the engine had no factors", () => {
+    render(
+      <Worksheet
+        result={{
+          decision: "quote", rule_version: "2026.12.1", premium_source: "underwriter", premium: 8200, reasons: ["Referred: 3 losses in 5 years"],
+          resolution: { decision: "quote", premium: 8200, reason: "Losses were one event, since repaired.", decided_by: "api-key:underwriter" },
+        }}
+      />
+    );
+    expect(screen.getByText("Premium set by an underwriter")).toBeInTheDocument();
+    expect(screen.getByText("$8,200.00")).toBeInTheDocument();
+    expect(screen.getByText("Losses were one event, since repaired.")).toBeInTheDocument();
+    expect(screen.getByText("Decided by Underwriter (demo key)")).toBeInTheDocument();
+  });
 });

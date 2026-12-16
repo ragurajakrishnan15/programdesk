@@ -222,11 +222,21 @@ select { width: auto; max-width: 100%; }
 .worksheet li:first-child .fname { font-weight: 400; }
 .worksheet .ws-adjust { background: var(--paper); }
 .worksheet .ws-result { background: var(--ledger-tint); border-bottom: 0; padding-top: var(--s3); padding-bottom: var(--s3); }
+/* The total row has its own grid: label, tier and reason stack on the left, the premium sits on the right. */
+.worksheet .ws-result { grid-template-columns: minmax(0, 1fr) auto; }
+.worksheet .ws-result .ws-step { grid-column: 1; white-space: normal; }
+.worksheet .ws-result .fname { grid-column: 1; }
+.worksheet .ws-result .freason { grid-column: 1; }
+.worksheet .ws-result .ws-total { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
 .worksheet .ws-result .ws-step { color: var(--ledger); font-weight: 700; }
 .worksheet .ws-result .freason { color: var(--ink); }
 .worksheet .ws-total { font-size: 23px; font-weight: 700; color: var(--ledger); line-height: 1.2; }
 .worksheet-plain .sub:first-child { margin-top: 0; }
-@media (max-width: 480px) { .worksheet li { grid-template-columns: 76px minmax(0, 1fr) auto; column-gap: var(--s2); } }
+@media (max-width: 480px) {
+  .worksheet li { grid-template-columns: 76px minmax(0, 1fr) auto; column-gap: var(--s2); }
+  /* "Base premium" is wider than the 76px step column on phones: let it wrap instead of overlapping. */
+  .worksheet li:first-child .ws-step { white-space: normal; }
+}
 
 /* ---------- audit trail ---------- */
 .timeline { display: grid; gap: 0; border-left: 2px solid var(--rule); margin-left: var(--s1); }
@@ -329,3 +339,14 @@ pre { margin: var(--s1) 0 0; padding: var(--s3); background: var(--paper); borde
 .claims-split > div { max-width: 560px; }
 .table.claims td.flags { min-width: 120px; max-width: 150px; }
 @media (max-width: 1440px) and (min-width: 900px) { main { padding: var(--s5); } .topbar { padding-left: var(--s5); padding-right: var(--s5); } }
+
+/* ---------- system view ---------- */
+.sys-path { display: flex; align-items: center; gap: var(--s4); flex-wrap: wrap; margin: var(--s4) 0; }
+.sys-node { display: grid; gap: 2px; border: 1px solid var(--rule); border-radius: var(--r-panel); padding: var(--s3) var(--s4); background: var(--paper); min-width: 140px; }
+.sys-stack { display: grid; gap: var(--s2); }
+.sys-side { max-width: 26ch; }
+.sys-arrow { color: var(--muted); font-size: 19px; }
+.sys-facts { display: flex; flex-wrap: wrap; gap: var(--s5); padding: var(--s4) var(--s5); border-bottom: 1px solid var(--rule); }
+.sys-facts dt { font-size: 13px; color: var(--muted); }
+.sys-facts dd { margin: 0; font-weight: 500; }
+.sys-note { padding: var(--s3) var(--s5); border-top: 1px solid var(--rule); }

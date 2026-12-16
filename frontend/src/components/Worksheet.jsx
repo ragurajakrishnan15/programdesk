@@ -1,4 +1,4 @@
-import { exposureWord, money, rateText, words } from "../lib/format.js";
+import { exposureWord, money, rateText, subjectLabel, words } from "../lib/format.js";
 import { useRules } from "../lib/ui.jsx";
 
 const BASE_RE = /^Base premium \$[\d,.]+:\s*(.*)$/;
@@ -34,12 +34,25 @@ export default function Worksheet({ result }) {
   const quoted = result.decision === "quote" && premium != null;
   const basis = baseText(result, rules, baseLine?.[1]) ?? "Exposure and class rate";
 
+  const setByUnderwriter = result.premium_source === "underwriter" || result.resolution?.premium != null;
+  const decider = result.resolution?.decided_by ? subjectLabel(result.resolution.decided_by) : null;
+
   if (base == null || factors.length === 0) {
     // Refer or decline before pricing: there is no build-up, so say why.
     return (
       <div className="worksheet-plain">
         <h3 className="sub">Why</h3>
         <ul className="reasons">{notes.map((r, i) => <li key={i}>{r}</li>)}</ul>
+        {setByUnderwriter && (
+          <ol className="worksheet" aria-label="Underwriter premium">
+            <li className="ws-result">
+              <span className="ws-step">Premium set by an underwriter</span>
+              <span className="fname">{decider ? `Decided by ${decider}` : "Decided by an underwriter"}</span>
+              <span className="num ws-total">{money(result.resolution?.premium ?? premium)}</span>
+              {result.resolution?.reason && <span className="freason">{result.resolution.reason}</span>}
+            </li>
+          </ol>
+        )}
         {base != null && (
           <p className="muted">
             Base premium {money(base)} ({basis})

@@ -91,3 +91,4 @@ export const listPolicies = (params = {}) => request(`/api/policies${query(param
 export const getPolicy = (id) => request(`/api/policies/${id}`);
 export const getDesk = () => request("/api/desk");
 export const getRulesDetail = (version) => request(`/api/rules/detail${query({ version })}`);
+export const getSystem = () => request("/api/system");

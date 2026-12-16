@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { Children, cloneElement, createContext, useContext, useEffect, useId, useRef, useState } from "react";
 
 export const RulesContext = createContext(null);
 export const useRules = () => useContext(RulesContext);
@@ -40,13 +40,17 @@ export function Empty({ title, children }) {
   );
 }
 
-export function Field({ label, hint, children }) {
+// A label tied to its control by id, so assistive tech names the field (and the hint describes it).
+export function Field({ label, hint, inline = false, children }) {
+  const id = useId();
+  const hintId = `${id}-hint`;
+  const control = Children.only(children);
   return (
-    <label className="field">
-      <span className="field-label">{label}</span>
-      {children}
-      {hint && <span className="muted small">{hint}</span>}
-    </label>
+    <div className={inline ? "field inline" : "field"}>
+      <label className="field-label" htmlFor={id}>{label}</label>
+      {cloneElement(control, { id, ...(hint ? { "aria-describedby": hintId } : {}) })}
+      {hint && <span id={hintId} className="muted small">{hint}</span>}
+    </div>
   );
 }
 

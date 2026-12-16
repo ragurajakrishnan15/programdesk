@@ -33,6 +33,17 @@ Open `backend/app/rules/2026.12.1.json`.
 
 - The audit trail shows the input, the output and the rule version for that decision. It is append-only.
 
+### Show where the data lives (30 seconds)
+
+Open the **System** view, then show the same rows in the database:
+
+```
+docker compose exec db psql -U programdesk -d programdesk -c "\dt"
+docker compose exec db psql -U programdesk -d programdesk -c "select business_name, decision, premium, rule_version from submissions order by created_at desc limit 5;"
+```
+
+- "The UI, the API and Postgres agree: these are the rows behind the screen, each stamped with its rule version."
+
 ## 4. Claims triage (45 seconds)
 
 **Claims triage** tab. Sign in as `dev-adjuster-key`.

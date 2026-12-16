@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { bindSubmission } from "../api.js";
 import { today } from "../lib/format.js";
-import { canDecide, useRole } from "../lib/ui.jsx";
+import { Field, canDecide, useRole } from "../lib/ui.jsx";
 import { useToast } from "../toast.jsx";
 
 export const policyHref = (id) => `#/policies/${id}`;
@@ -49,10 +49,9 @@ export default function BindPanel({ submissionId, onBound }) {
 
   return (
     <form className="bind" onSubmit={bind}>
-      <label className="field inline">
-        <span className="field-label">Effective date</span>
+      <Field label="Effective date" inline>
         <input type="date" required value={date} onChange={(e) => setDate(e.target.value)} />
-      </label>
+      </Field>
       <button className="btn primary" disabled={busy}>{busy ? "Binding..." : "Bind policy"}</button>
       {error && <p className="field-error" role="alert">{error}</p>}
     </form>
