@@ -30,7 +30,7 @@ Other standing design rules:
 1. Alembic migrations for schema changes (the app currently uses `create_all` at startup).
 2. Replace static API keys with OIDC sign-in and per-broker data scoping.
 3. Pricing back-test against historical loss data.
-4. Deploy: API to AWS ECS Fargate with RDS Postgres, frontend to S3 + CloudFront.
+4. Deploy: API to AWS ECS Fargate with RDS Postgres, frontend to S3 + CloudFront. **Written and validated only; not to be applied** (owner decision 2026-12-16: no spend, the demo runs locally).
 
 **Owner's timeline:** no deadline. Work at a steady pace and favor finishing and polishing over speed.
 
@@ -40,6 +40,7 @@ Other standing design rules:
 
 **Decisions made by the owner:**
 - Demo audience and no deadline, as above.
+- No money is spent on this demo. It runs locally with `docker compose` and `npm run dev`. The AWS Terraform stays in the repo as a reference and is never applied. No free-tier hosting either.
 
 ## How to work
 
@@ -87,3 +88,4 @@ When you escalate, do not stop the rest of the work. Finish everything that does
 - 2026-12-16: Phase 4 (IaC only, per D3). Terraform for ECS Fargate with an ALB, ECR, RDS Postgres 16 and S3 + CloudFront. CloudFront routes `/api/*` to the ALB, so frontend and API share one HTTPS origin and need no CORS. The RDS password is RDS-managed in Secrets Manager, so it is never in state or the repo. Demo shortcuts, all documented: tasks in public subnets to avoid NAT cost, ALB admitting only CloudFront's prefix list, and local state. Demo keys are off by default in AWS. App changes: the DB URL can be built from PG* env vars with SQLAlchemy `URL.create`, which handles escaping, and CORS origins come from `PD_CORS_ORIGINS` with the default unchanged. Nothing was applied, initialised or pushed, and no credentials were used. Terraform was not installed locally, so `fmt` and `validate` run in CI only. `.terraform.lock.hcl` should be committed after the owner's first `init`.
 - 2026-12-16: Phase 5 (polish). Added `docs/DEMO.md`. README counts and API table checked against the code. Local end-to-end run on SQLite passed (migrate, serve, seed, back-test). The demo script states that the back-test on the seeded book is noisy (about 40 claims). The synthetic world was not tuned to make the demo look cleaner. Screenshots are not refreshed; this is listed as leftover.
 - 2026-12-16: Review cleanup (owner asked to fix the independent review's findings). `load_rules` uses `fullmatch` so a version with a trailing newline is rejected. The back-test is capped at `BACKTEST_MAX_ROWS = 5000` (well above the demo book, so results are unchanged), ordered deterministically, and reports `truncated`. Terraform `api_image_tag` has no default; deploys must pass the git SHA. Docs note that demo keys are program-wide and how to demo broker scoping, and `infra/README.md` lists demo-grade settings to harden (HTTP between CloudFront and the ALB, `--forwarded-allow-ips='*'`). No rate, permission or 401/403 change. 60 tests pass.
+- 2026-12-16: Owner pushed `main` to github.com/ragurajakrishnan15/programdesk (feature branches stay local). Owner chose local-only demo with no AWS spend and no free-tier hosting; AWS IaC kept as reference, not applied.

@@ -43,6 +43,7 @@ Each phase ends with tests passing, the frontend building, a commit on its own b
 ### Phase 4: deploy (roadmap 4, **owner only for anything that spends money**) — IaC DONE 2026-12-16, apply is the owner's
 - The lead may write infrastructure-as-code (Terraform for ECS Fargate + RDS + S3/CloudFront), a production Dockerfile, and a CI job that runs `terraform validate`/`plan` with no credentials.
 - The lead will not run `apply`, create cloud resources, or push. The owner does that.
+- **Owner decision 2026-12-16: not applied.** No money is spent on this demo; it is shown locally. The Terraform is kept as a reference for how production would run.
 - Done: `infra/terraform` (VPC, ALB, ECS Fargate, ECR, RDS Postgres 16 with an RDS-managed secret, S3 + CloudFront with `/api/*` routed to the ALB), `backend/Dockerfile.prod`, and CI jobs for the image build and `terraform fmt`/`init -backend=false`/`validate`. The app gained `PGHOST`/`PGUSER`/`PGPASSWORD` URL building and `PD_CORS_ORIGINS`. Leftover: Terraform was not installed locally, so fmt and validate have run only in CI, which needs a remote (D5). `plan` needs AWS credentials, so it is owner-only. Owner steps are in `infra/README.md`.
 
 ### Phase 5: demo polish (lead decides) — DONE 2026-12-16 except screenshots
