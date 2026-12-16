@@ -62,6 +62,12 @@ export default function Submissions() {
         {selected ? (
           <>
             <QuoteCard result={selected} />
+            {selected.resolution && (
+              <p className="card">
+                Underwriter decision: {selected.resolution.decision}{" "}
+                {selected.resolution.premium != null && money(selected.resolution.premium)} — {selected.resolution.reason}
+              </p>
+            )}
             <AuditTrail events={trail} />
           </>
         ) : (

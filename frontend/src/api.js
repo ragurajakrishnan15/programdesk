@@ -52,3 +52,5 @@ export const createClaim = (body) => post("/api/claims", body);
 export const listClaims = () => request("/api/claims");
 export const getPortfolio = () => request("/api/portfolio");
 export const getBacktest = (seed = 7) => request(`/api/backtest?seed=${seed}`);
+export const listReferrals = (status = "open") => request(`/api/referrals?status=${status}`);
+export const resolveReferral = (id, body) => post(`/api/submissions/${id}/resolution`, body);

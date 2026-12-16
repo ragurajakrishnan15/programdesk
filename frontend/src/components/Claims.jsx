@@ -123,7 +123,7 @@ export default function Claims() {
                 <tr key={c.id}>
                   <td><span className={`pill ${c.priority === "P1" ? "bad" : c.priority === "P2" ? "warn" : "good"}`}>{c.priority}</span></td>
                   <td>{c.loss_type.replace(/_/g, " ")}</td>
-                  <td className="num">${c.reported_amount.toLocaleString()}</td>
+                  <td className="num">${c.reported_amount.toLocaleString("en-US")}</td>
                   <td>{ROUTE_LABEL[c.route] ?? c.route}</td>
                   <td className="small">{c.flags.join(", ") || "none"}</td>
                 </tr>

@@ -91,7 +91,7 @@ export default function Underwriting() {
           <label>
             Limit
             <select value={form.limit} onChange={set("limit")}>
-              {rules.limits.map((l) => <option key={l} value={l}>${l.toLocaleString()}</option>)}
+              {rules.limits.map((l) => <option key={l} value={l}>${l.toLocaleString("en-US")}</option>)}
             </select>
           </label>
         </div>

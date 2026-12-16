@@ -1,9 +1,11 @@
 import os
 from collections import Counter, defaultdict
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from . import models, schemas
@@ -55,7 +57,34 @@ def _audit(db: Session, entity_type: str, entity_id: str, action: str,
                              broker_id=broker_id))
 
 
-def _submission_view(rec: models.Submission) -> dict:
+def _resolution_view(res: models.ReferralResolution | None, rec: models.Submission) -> dict | None:
+    if res is None:
+        return None
+    # What the engine would have charged (tier-D referrals only), shown next to the human's premium.
+    base, composite = rec.result.get("base_premium"), rec.result.get("composite")
+    indicated = round(base * composite, 2) if base is not None and composite is not None else None
+    return {
+        "id": res.id,
+        "created_at": res.created_at.isoformat(),
+        "submission_id": res.submission_id,
+        "decision": res.decision,
+        "premium": res.premium,
+        "indicated_premium": indicated,
+        "reason": res.reason,
+        "decided_by": res.decided_by,
+        "rule_version": res.rule_version,
+    }
+
+
+def _resolutions_for(db: Session, ids: list[str]) -> dict[str, models.ReferralResolution]:
+    if not ids:
+        return {}
+    rows = db.scalars(select(models.ReferralResolution)
+                      .where(models.ReferralResolution.submission_id.in_(ids)))
+    return {r.submission_id: r for r in rows}
+
+
+def _submission_view(rec: models.Submission, res: models.ReferralResolution | None = None) -> dict:
     return {
         "id": rec.id,
         "created_at": rec.created_at.isoformat(),
@@ -69,6 +98,7 @@ def _submission_view(rec: models.Submission) -> dict:
         "risk_score": rec.risk_score,
         "rule_version": rec.rule_version,
         **rec.result,
+        "resolution": _resolution_view(res, rec),
     }
 
 
@@ -159,7 +189,51 @@ def list_submissions(db: Session = Depends(get_db),
                      who: Principal = Depends(require("submissions:read"))):
     stmt = _scoped(select(models.Submission), models.Submission, who)
     rows = db.scalars(stmt.order_by(models.Submission.created_at.desc()).limit(100))
-    return [_submission_view(r) for r in rows]
+    rows = list(rows)
+    resolutions = _resolutions_for(db, [r.id for r in rows])
+    return [_submission_view(r, resolutions.get(r.id)) for r in rows]
+
+
+@app.get("/api/referrals")
+def list_referrals(status: Literal["open", "resolved"] = "open", db: Session = Depends(get_db),
+                   who: Principal = Depends(require("submissions:read"))):
+    """Work queue of referred submissions, oldest first. Open means no underwriter decision yet."""
+    Sub, Res = models.Submission, models.ReferralResolution
+    stmt = _scoped(select(Sub), Sub, who).where(Sub.decision == Decision.REFER)
+    has_res = select(Res.id).where(Res.submission_id == Sub.id).exists()
+    stmt = stmt.where(~has_res if status == "open" else has_res)
+    rows = list(db.scalars(stmt.order_by(Sub.created_at, Sub.id).limit(100)))
+    resolutions = _resolutions_for(db, [r.id for r in rows])
+    return [_submission_view(r, resolutions.get(r.id)) for r in rows]
+
+
+@app.post("/api/submissions/{submission_id}/resolution", status_code=201)
+def resolve_referral(submission_id: str, body: schemas.ResolutionIn, db: Session = Depends(get_db),
+                     who: Principal = Depends(require("referrals:resolve"))):
+    """Record an underwriter's decision on a referral. The original rating stays as it was."""
+    rec = db.get(models.Submission, submission_id)
+    if not _visible(rec, who):
+        raise HTTPException(404, "Submission not found")
+    if rec.decision != Decision.REFER:
+        raise HTTPException(409, "Only referred submissions can be resolved")
+    if _resolutions_for(db, [rec.id]):
+        raise HTTPException(409, "This referral is already resolved")
+    res = models.ReferralResolution(
+        submission_id=rec.id, broker_id=rec.broker_id, decision=body.decision,
+        premium=body.premium, reason=body.reason, decided_by=who.subject,
+        rule_version=rec.rule_version)
+    db.add(res)
+    try:
+        db.flush()
+    except IntegrityError:  # a concurrent request won the unique submission_id
+        db.rollback()
+        raise HTTPException(409, "This referral is already resolved") from None
+    view = _resolution_view(res, rec)
+    action = "referral_approved" if body.decision == "quote" else "referral_declined"
+    _audit(db, "submission", rec.id, action, rec.rule_version,
+           body.model_dump(), view, rec.broker_id)
+    db.commit()
+    return view
 
 
 @app.get("/api/submissions/{submission_id}")
@@ -168,7 +242,8 @@ def get_submission(submission_id: str, db: Session = Depends(get_db),
     rec = db.get(models.Submission, submission_id)
     if not _visible(rec, who):
         raise HTTPException(404, "Submission not found")
-    return _submission_view(rec)
+    return _submission_view(rec, db.scalar(select(models.ReferralResolution)
+                                           .where(models.ReferralResolution.submission_id == rec.id)))
 
 
 @app.post("/api/claims", status_code=201)

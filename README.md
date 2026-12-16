@@ -1,12 +1,24 @@
 # ProgramDesk
 
-A small platform for running a specialty insurance program: submission intake, explainable underwriting, quote or refer or decline decisions, claims triage, and an audit trail on every decision.
+[![CI](https://github.com/ragurajakrishnan15/programdesk/actions/workflows/ci.yml/badge.svg)](https://github.com/ragurajakrishnan15/programdesk/actions/workflows/ci.yml)
 
-Built as a working demo of the stack and domain in a Program Software Engineer posting: React frontend, Python/FastAPI backend, PostgreSQL, and rating and claims logic that is explainable and testable.
+A small platform for running a specialty insurance program the way an MGA does. Brokers submit businesses (restaurants, fitness centers, power producers). The system rates them with explainable rules, quotes, refers or declines them, and puts referrals in an underwriter queue. It also triages claims and keeps an audit trail on every decision.
+
+![ProgramDesk demo: rate a risk, resolve a referral, review the portfolio](docs/demo.gif)
+
+**At a glance**
+
+- **Stack:** React (Vite), Python / FastAPI, SQLAlchemy, PostgreSQL 16 with Alembic migrations, Docker Compose, GitHub Actions.
+- **Explainable by design:** every premium traces to named factors with a reason string. Rates and thresholds live in a versioned JSON rule file, so any past decision can be re-run exactly.
+- **Real access control:** OIDC sign-in, roles (underwriter, adjuster, auditor), and per-broker data scoping, all enforced on the server.
+- **Tested:** backend tests run on SQLite locally and Postgres 16 in CI, including a check that the migrations match the models. The frontend has Vitest component tests.
+- **Cloud-ready, not deployed:** Terraform for AWS (ECS Fargate, RDS, S3 + CloudFront) is written and validated in CI. It has not been applied, and the demo runs locally at no cost.
 
 ## What it does
 
 **Underwriting.** A broker-style submission (restaurant, fitness center, or power generation risk) is checked against appetite and footprint rules. Eligible risks are rated from a base exposure rate, then adjusted by named multiplicative factors: limit, state territory, loss history, business tenure, fire suppression, and monitored alarm. Every factor carries a reason string. The result is a quote, a referral to an underwriter, or a decline.
+
+**Referral queue.** A referred risk lands in a work queue (`GET /api/referrals`). An underwriter approves it with their own premium or declines it, always with a written reason (`POST /api/submissions/{id}/resolution`, underwriter role only). The decision is stored in its own table with the rule version and who decided, and written to the audit trail. The original rating is never edited, and where the engine had indicated a premium the API returns it next to the underwriter's.
 
 **Claims triage.** A reported claim gets a priority (P1 to P3) and a route (complex claims, SIU review, coverage review, or standard adjuster). Flags come from late reporting, amount over the policy limit (when linked to a quoted submission), and review language in the description. The triage is deterministic and returns the reasons for each decision.
 
@@ -79,9 +91,11 @@ If you have a database created by an older version of ProgramDesk (before migrat
 
     cd backend && pytest
 
-59 tests, passing on both Postgres 16 and SQLite. The test database is built by running the Alembic migrations, the same way production builds it. They cover rating (baseline math, stacking credits, minimum premium, referral, decline, determinism), claims triage (priority, routing, SIU and coverage flags), API behavior (validation, audit writes, cross-record lookups), role enforcement and OIDC sign-in (every 401 and 403 path: expired, wrong issuer or audience, bad signature, unsigned, no broker claim, unknown role, keys off by default), per-broker isolation (broker A can never read broker B's submissions, claims, audit or portfolio), batch rating, the portfolio summary, the pricing back-test (loss ratio and relativity math worked by hand, deterministic synthetic losses, a planted deviation is recovered, the report changes nothing), deployment config (database URL from RDS parts with a safely escaped password), rule versioning (stored decisions re-run under their stored version give the same result, even after a newer version ships), and migrations (the database is at head, the models match the migrations, and downgrade then upgrade round-trips).
+Backend: 83 tests, passing on both Postgres 16 and SQLite. The test database is built by running the Alembic migrations, the same way production builds it. They cover rating (baseline math, stacking credits, minimum premium, referral, decline, determinism), claims triage (priority, routing, SIU and coverage flags), API behavior (validation, audit writes, cross-record lookups), role enforcement and OIDC sign-in (every 401 and 403 path: expired, wrong issuer or audience, bad signature, unsigned, no broker claim, unknown role, keys off by default), per-broker isolation (broker A can never read broker B's submissions, claims, audit or portfolio), batch rating, the portfolio summary, the pricing back-test (loss ratio and relativity math worked by hand, deterministic synthetic losses, a planted deviation is recovered, the report changes nothing), deployment config (database URL from RDS parts with a safely escaped password), rule versioning (stored decisions re-run under their stored version give the same result, even after a newer version ships), migrations (the database is at head, the models match the migrations, and downgrade then upgrade round-trips), and the referral queue (only open referrals are queued, approve and decline write an audit event with the original rule version, the original rating is never changed, 409 on a second decision or a non-referral, 422 validation, 403 for adjusters and auditors, cross-broker 404).
 
-CI applies the migrations to a Postgres 16 service container, runs `alembic check`, and runs the backend tests there. It also builds the frontend and the production API image, and runs `terraform fmt`/`validate` (`.github/workflows/ci.yml`).
+Frontend: `cd frontend && npm test` runs Vitest component tests for sign-in headers, the rating-factor card, and the back-test panel's signals and error state.
+
+CI applies the migrations to a Postgres 16 service container, runs `alembic check`, and runs the backend tests there. It also runs the frontend tests, builds the frontend, and builds the production API image, and runs `terraform fmt`/`validate` (`.github/workflows/ci.yml`).
 
 ## API
 
@@ -95,6 +109,8 @@ CI applies the migrations to a Postgres 16 service container, runs `alembic chec
 | POST | `/api/claims` | Triage a claim, optionally against a quoted submission's limit |
 | GET | `/api/claims` | Claims queue, sorted by priority |
 | POST | `/api/submissions/batch` | Rate up to 500 risks in one transaction |
+| GET | `/api/referrals?status=open\|resolved` | Underwriter referral queue, oldest first, broker-scoped |
+| POST | `/api/submissions/{id}/resolution` | Underwriter approves (with premium) or declines a referral; audit event written |
 | GET | `/api/audit/{entity_id}` | Audit trail for a submission or claim |
 | GET | `/api/portfolio` | Book-of-business summary |
 | GET | `/api/backtest?seed=7` | Pricing back-test on synthetic losses (report only) |
