@@ -35,9 +35,10 @@ Each phase ends with tests passing, the frontend building, a commit on its own b
 - Tests for each 401/403 path, plus a test that broker A can never read broker B's submissions, claims, audit or portfolio.
 - Done: RS256 JWT validation against JWKS (issuer, audience, expiry, subject), role and `broker_id` from claims, fail closed without `broker_id`, `"*"` = program-wide. Migration `0002` adds `broker_id` to submissions, claims and audit_events, and every read path filters on it. Demo keys are off unless `PD_ALLOW_API_KEYS=1` (compose sets it). Mock provider `ghcr.io/navikt/mock-oauth2-server:2.1.10` in compose, plus `scripts/demo_token.py`. 48 tests. Leftover: the compose and mock provider were not run locally (Docker daemon off), so check the first `docker compose up`; the frontend takes a pasted token, with no redirect login flow.
 
-### Phase 3: pricing back-test (roadmap 3, **needs owner sign-off on the data source**)
+### Phase 3: pricing back-test (roadmap 3, approved via D2) — DONE 2026-12-16
 - There is no historical loss data in the repo. Recommended: a seeded synthetic loss generator that is clearly labeled as synthetic, plus a pure `backtest.py` that reports expected vs. actual loss ratio by tier, class and state. Exposed as a script and a read-only Portfolio panel.
 - The back-test **reports only**. It never changes rates. Any rate change it suggests goes to the owner.
+- Done: `synthetic_world.json` and `synthetic_losses.py` hold the seeded generator, with planted NY, power generation and tier C deviations. `backtest.py` reports loss ratio and relativity to the book by tier, class and state, with a +/-15% tolerance and a 5-claim credibility floor (reporting knobs only). `GET /api/backtest` is scoped by broker, and there is `scripts/backtest.py` and a Portfolio panel. 56 tests.
 
 ### Phase 4: deploy (roadmap 4, **owner only for anything that spends money**)
 - The lead may write infrastructure-as-code (Terraform for ECS Fargate + RDS + S3/CloudFront), a production Dockerfile, and a CI job that runs `terraform validate`/`plan` with no credentials.

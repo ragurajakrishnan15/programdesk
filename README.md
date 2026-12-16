@@ -14,6 +14,8 @@ Built as a working demo of the stack and domain in a Program Software Engineer p
 
 **Batch and portfolio.** `POST /api/submissions/batch` rates up to 500 risks in one transaction, like a broker's monthly bordereau. `GET /api/portfolio` returns written premium, quote rate, tier mix, and claims by route for the book of business.
 
+**Pricing back-test (synthetic).** `GET /api/backtest` checks the quoted book against seeded synthetic losses and reports loss ratio by tier, class and state. Each segment's loss ratio is shown relative to the whole book; if the rating factors are right, every segment sits near 1.00. There is no real loss history in this project, so the losses come from `backend/app/synthetic_world.json`, which plants a few deviations on purpose, and every output is labelled synthetic. The back-test only reports. It never changes a rate. It appears on the Portfolio view and in `python scripts/backtest.py`.
+
 **Audit trail.** Each rating and triage writes an append-only event: the input, the output, and the rule version that produced it. `GET /api/audit/{id}` returns the full history of one decision.
 
 **Rules as data.** Thresholds, rates, and factors live in `backend/app/rules/<version>.json` (currently `2026.12.1.json`). Compliance or actuarial teams can review the file without reading code. `rules/CURRENT` names the version new decisions use. Old rule files are kept unchanged, and each decision stores its rule version, so any past quote or triage can be re-run under the exact rules that produced it.
@@ -71,7 +73,7 @@ If you have a database created by an older version of ProgramDesk (before migrat
 
     cd backend && pytest
 
-48 tests, passing on both Postgres 16 and SQLite. The test database is built by running the Alembic migrations, the same way production builds it. They cover rating (baseline math, stacking credits, minimum premium, referral, decline, determinism), claims triage (priority, routing, SIU and coverage flags), API behavior (validation, audit writes, cross-record lookups), role enforcement and OIDC sign-in (every 401 and 403 path: expired, wrong issuer or audience, bad signature, unsigned, no broker claim, unknown role, keys off by default), per-broker isolation (broker A can never read broker B's submissions, claims, audit or portfolio), batch rating, the portfolio summary, rule versioning (stored decisions re-run under their stored version give the same result, even after a newer version ships), and migrations (the database is at head, the models match the migrations, and downgrade then upgrade round-trips).
+56 tests, passing on both Postgres 16 and SQLite. The test database is built by running the Alembic migrations, the same way production builds it. They cover rating (baseline math, stacking credits, minimum premium, referral, decline, determinism), claims triage (priority, routing, SIU and coverage flags), API behavior (validation, audit writes, cross-record lookups), role enforcement and OIDC sign-in (every 401 and 403 path: expired, wrong issuer or audience, bad signature, unsigned, no broker claim, unknown role, keys off by default), per-broker isolation (broker A can never read broker B's submissions, claims, audit or portfolio), batch rating, the portfolio summary, the pricing back-test (loss ratio and relativity math worked by hand, deterministic synthetic losses, a planted deviation is recovered, the report changes nothing), rule versioning (stored decisions re-run under their stored version give the same result, even after a newer version ships), and migrations (the database is at head, the models match the migrations, and downgrade then upgrade round-trips).
 
 CI applies the migrations to a Postgres 16 service container, runs `alembic check`, runs the backend tests there, and builds the frontend (`.github/workflows/ci.yml`).
 
@@ -89,6 +91,7 @@ CI applies the migrations to a Postgres 16 service container, runs `alembic chec
 | POST | `/api/submissions/batch` | Rate up to 500 risks in one transaction |
 | GET | `/api/audit/{entity_id}` | Audit trail for a submission or claim |
 | GET | `/api/portfolio` | Book-of-business summary |
+| GET | `/api/backtest?seed=7` | Pricing back-test on synthetic losses (report only) |
 
 Every route except health and rules requires `Authorization: Bearer <token>`, or `x-api-key` when demo keys are enabled. Results are limited to the caller's broker.
 
@@ -108,6 +111,8 @@ Submissions with the audit trail for a declined risk:
       app/
         rating.py        pure rating engine, returns factors and reasons
         claims.py        pure triage engine
+        backtest.py      pure back-test report (loss ratio and relativity by segment)
+        synthetic_losses.py + synthetic_world.json   seeded SYNTHETIC loss generator
         rules/           one JSON file per rule version, plus CURRENT
         main.py          FastAPI routes and audit writes
         models.py        SQLAlchemy models (JSON columns work on Postgres and SQLite)
@@ -117,6 +122,7 @@ Submissions with the audit trail for a declined risk:
     frontend/
       src/components/    Underwriting, Submissions, AuditTrail, Claims, Portfolio
     scripts/seed_demo.py     demo data (uses the demo keys)
+    scripts/backtest.py      print the back-test for a running API
     scripts/demo_token.py    demo tokens from the mock OIDC provider
     docker/oidc-mock.json    mock OIDC provider: demo users, roles and brokers
     .github/workflows/ci.yml
@@ -131,5 +137,4 @@ Submissions with the audit trail for a declined risk:
 
 ## Next steps
 
-- Pricing back-test against historical loss data
 - Deploy the API to AWS (ECS Fargate with RDS Postgres) and the frontend to S3 and CloudFront

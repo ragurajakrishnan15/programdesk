@@ -51,3 +51,4 @@ export const getAuditTrail = (id) => request(`/api/audit/${id}`);
 export const createClaim = (body) => post("/api/claims", body);
 export const listClaims = () => request("/api/claims");
 export const getPortfolio = () => request("/api/portfolio");
+export const getBacktest = (seed = 7) => request(`/api/backtest?seed=${seed}`);

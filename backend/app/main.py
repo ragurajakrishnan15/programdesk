@@ -1,15 +1,17 @@
 from collections import Counter, defaultdict
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models, schemas
 from .auth import Principal, require
+from .backtest import backtest
 from .claims import triage
 from .db import get_db
 from .rating import Decision, load_rules, rate
+from .synthetic_losses import load_world, simulate_losses
 
 # The schema is owned by Alembic (backend/alembic). Run `alembic upgrade head`
 # before starting the API; the Docker image does this on startup.
@@ -248,4 +250,23 @@ def portfolio(db: Session = Depends(get_db), who: Principal = Depends(require("p
         "claims_by_priority": dict(Counter(c.priority for c in claims)),
         "claims_by_route": dict(Counter(c.route for c in claims)),
         "flagged_claims": sum(1 for c in claims if c.result["flags"]),
+    }
+
+
+@app.get("/api/backtest")
+def pricing_backtest(seed: int = Query(7, ge=0, le=1_000_000), db: Session = Depends(get_db),
+                     who: Principal = Depends(require("portfolio:read"))):
+    """Back-test the quoted book against SYNTHETIC seeded losses. Read-only: reports, never reprices."""
+    stmt = _scoped(select(models.Submission), models.Submission, who)
+    quoted = db.scalars(stmt.where(models.Submission.decision == Decision.QUOTE)).all()
+    policies = [{"id": s.id, "premium": s.premium or 0.0, "tier": s.tier,
+                 "business_class": s.business_class, "state": s.state} for s in quoted]
+    world = load_world()
+    return {
+        "synthetic": True,
+        "label": world["label"],
+        "world_version": world["version"],
+        "seed": seed,
+        "rule_versions": sorted({s.rule_version for s in quoted}),
+        **backtest(policies, simulate_losses(policies, seed=seed, world=world)),
     }
