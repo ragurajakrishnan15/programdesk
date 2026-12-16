@@ -15,15 +15,16 @@ Written 2026-12-16 by the project lead. The project lead updates this file as wo
 
 Each phase ends with tests passing, the frontend building, a commit on its own branch, and a line in the CLAUDE.md decisions log.
 
-### Phase 0: housekeeping (lead decides, no owner input)
+### Phase 0: housekeeping (lead decides, no owner input) — DONE 2026-12-16
 - `git init`, `.gitignore` (node_modules, dist, .pytest_cache, *.db, .venv), baseline commit on `main`.
 - Work branches from here on: `feat/<item>`.
 
-### Phase 1: Alembic migrations (roadmap 1, lead decides)
+### Phase 1: Alembic migrations (roadmap 1, lead decides) — DONE 2026-12-16
 - Add pinned `alembic` to `requirements.txt`. Create `backend/alembic/` with an initial migration that matches the current models exactly.
 - Replace `create_all` at import time with `alembic upgrade head` (on startup in Docker, and a `conftest.py` fixture for tests).
 - Tests: the migration runs on SQLite; CI runs it on Postgres 16; a check that the models and the migration head match (autogenerate gives no diff).
 - Docs: README "Run it" and "Layout" sections.
+- Done: migration `0001`, Docker startup migrates, tests build the schema via Alembic (28 tests), CI runs `alembic upgrade head` + `alembic check` on Postgres 16. Leftover: not run against a local Postgres (Docker daemon was off); CI covers it once a remote exists.
 
 ### Phase 2: OIDC sign-in and per-broker scoping (roadmap 2, **needs owner sign-off first**: auth scheme change)
 - Recommended for a demo: a local mock OIDC provider in `docker-compose.yml`, JWT validation in `auth.py` with roles and `broker_id` taken from token claims, and a `broker_id` column with filtering on every read path. Keep the demo API keys behind a flag so the README demo still works.
@@ -42,12 +43,14 @@ Each phase ends with tests passing, the frontend building, a commit on its own b
 
 ## Decisions the owner needs to make
 
-| # | Question | Lead's recommendation | Blocks |
-|---|---|---|---|
-| D1 | OIDC approach for the demo | Mock OIDC provider in docker-compose; keep the demo keys behind `PD_ALLOW_API_KEYS=1` | Phase 2 |
-| D2 | Back-test data | Synthetic, seeded, labeled as synthetic | Phase 3 |
-| D3 | Deploy scope | Lead writes IaC and validates it only; owner applies | Phase 4 |
-| D4 | Keep old rule files so past decisions stay reproducible | Yes: `rules/<version>.json`, load by stored version, no change to any number | Principle 2 |
-| D5 | Git remote / pushing | None for now; owner adds a remote when ready | CI actually running |
+All five were approved as recommended on 2026-12-16 (see the CLAUDE.md decisions log).
+
+| # | Question | Lead's recommendation | Blocks | Status |
+|---|---|---|---|---|
+| D1 | OIDC approach for the demo | Mock OIDC provider in docker-compose; keep the demo keys behind `PD_ALLOW_API_KEYS=1` | Phase 2 | Approved 2026-12-16 |
+| D2 | Back-test data | Synthetic, seeded, labeled as synthetic | Phase 3 | Approved 2026-12-16 |
+| D3 | Deploy scope | Lead writes IaC and validates it only; owner applies | Phase 4 | Approved 2026-12-16 |
+| D4 | Keep old rule files so past decisions stay reproducible | Yes: `rules/<version>.json`, load by stored version, no change to any number | Principle 2 | Approved 2026-12-16 |
+| D5 | Git remote / pushing | None for now; owner adds a remote when ready | CI actually running | Approved 2026-12-16 |
 
 Phases 0, 1 and 5 do not depend on any of these, so the lead works on them first.

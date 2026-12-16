@@ -26,6 +26,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r backend/requirements.txt
+      - name: Apply migrations to Postgres 16
+        run: cd backend && alembic upgrade head
+      - name: Check models match the migrations
+        run: cd backend && alembic check
       - run: cd backend && pytest -q
 
   frontend:
