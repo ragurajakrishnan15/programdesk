@@ -1,0 +1,39 @@
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel, Field, model_validator
+
+BusinessClass = Literal["restaurant", "fitness_center", "power_generation"]
+LimitOption = Literal[1000000, 2000000, 5000000]
+LossType = Literal["property_fire", "business_interruption", "liability_slip_fall", "equipment_breakdown"]
+
+
+class SubmissionIn(BaseModel):
+    business_name: str = Field(min_length=2, max_length=200)
+    state: str = Field(min_length=2, max_length=2, pattern=r"^[A-Za-z]{2}$")
+    business_class: BusinessClass
+    exposure: float = Field(gt=0, description="Units depend on class: revenue, members, or MW")
+    limit: LimitOption
+    loss_count_5y: int = Field(ge=0, le=20)
+    years_in_business: int = Field(ge=0, le=150)
+    fire_suppression: bool = False
+    alarm_monitored: bool = False
+
+
+class BatchIn(BaseModel):
+    items: list[SubmissionIn] = Field(min_length=1, max_length=500)
+
+
+class ClaimIn(BaseModel):
+    submission_id: str | None = None
+    loss_type: LossType
+    date_of_loss: date
+    reported_date: date
+    reported_amount: float = Field(gt=0)
+    description: str = Field(min_length=10, max_length=2000)
+
+    @model_validator(mode="after")
+    def reported_after_loss(self):
+        if self.reported_date < self.date_of_loss:
+            raise ValueError("reported_date cannot be before date_of_loss")
+        return self

@@ -1,0 +1,93 @@
+import { useEffect, useState } from "react";
+import { getPortfolio } from "../api.js";
+
+const money = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
+const CLASS_LABEL = { restaurant: "Restaurant", fitness_center: "Fitness center", power_generation: "Power generation" };
+const ROUTE_LABEL = {
+  complex_claims: "Complex claims",
+  siu_review: "SIU review",
+  coverage_review: "Coverage review",
+  standard_adjuster: "Standard adjuster",
+};
+
+export default function Portfolio() {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    getPortfolio().then(setData).catch((e) => setError(e.message));
+  }, []);
+
+  if (error) return <div className="error">{error}</div>;
+  if (!data) return <p className="muted">Loading portfolio...</p>;
+
+  const classRows = Object.entries(data.by_class);
+  const maxPremium = Math.max(1, ...classRows.map(([, v]) => v.written_premium));
+
+  return (
+    <div>
+      <div className="kpis">
+        <Kpi label="Written premium" value={money(data.written_premium)} />
+        <Kpi label="Submissions" value={data.submissions} />
+        <Kpi label="Quote rate" value={`${Math.round(data.quote_rate * 100)}%`} />
+        <Kpi label="Claims" value={data.claims} />
+        <Kpi label="Flagged claims" value={data.flagged_claims} />
+      </div>
+
+      <section className="card">
+          <h2>By class</h2>
+          <table>
+            <thead>
+              <tr><th>Class</th><th className="num">Submissions</th><th className="num">Quoted</th><th className="num">Referred</th><th className="num">Declined</th><th>Written premium</th></tr>
+            </thead>
+            <tbody>
+              {classRows.map(([cls, v]) => (
+                <tr key={cls}>
+                  <td>{CLASS_LABEL[cls] ?? cls}</td>
+                  <td className="num">{v.submissions}</td>
+                  <td className="num">{v.quoted}</td>
+                  <td className="num">{v.referred}</td>
+                  <td className="num">{v.declined}</td>
+                  <td>
+                    <div className="bar"><span style={{ width: `${(v.written_premium / maxPremium) * 100}%` }} /></div>
+                    <span className="small">{money(v.written_premium)}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+      </section>
+
+      <div className="grid wide">
+        <section className="card">
+          <h2>Risk tiers</h2>
+          {Object.entries(data.by_tier).sort().map(([tier, n]) => (
+            <div className="tier-row" key={tier}>
+              <span>Tier {tier}</span>
+              <div className="bar"><span style={{ width: `${(n / data.submissions) * 100}%` }} /></div>
+              <span className="num">{n}</span>
+            </div>
+          ))}
+
+          <h3>Claims by route</h3>
+          {Object.keys(data.claims_by_route).length === 0 && <p className="muted">No claims yet.</p>}
+          {Object.entries(data.claims_by_route).map(([route, n]) => (
+            <div className="tier-row" key={route}>
+              <span>{ROUTE_LABEL[route] ?? route}</span>
+              <span className="num">{n}</span>
+            </div>
+          ))}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+function Kpi({ label, value }) {
+  return (
+    <div className="kpi">
+      <div className="muted small">{label}</div>
+      <div className="kpi-value">{value}</div>
+    </div>
+  );
+}

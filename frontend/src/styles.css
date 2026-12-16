@@ -1,0 +1,105 @@
+:root {
+  --ink: #1d2433;
+  --muted: #6b7388;
+  --line: #e3e6ee;
+  --paper: #f6f7fb;
+  --card: #ffffff;
+  --accent: #2c5cf6;
+  --good: #1a7f4b;
+  --warn: #b26b00;
+  --bad: #c2333d;
+  font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+.shell { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+.topbar {
+  display: flex; justify-content: space-between; align-items: flex-end;
+  gap: 16px; flex-wrap: wrap; margin-bottom: 24px;
+}
+.topbar h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+nav { display: flex; gap: 8px; }
+
+.tab {
+  padding: 8px 14px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--card); cursor: pointer; font: inherit;
+}
+.tab.active { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+.grid { display: grid; grid-template-columns: minmax(320px, 420px) 1fr; gap: 20px; align-items: start; }
+@media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+
+.card {
+  background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 20px; margin-bottom: 16px;
+}
+.card h2 { margin-top: 0; font-size: 20px; }
+.card h3 { font-size: 15px; margin: 20px 0 8px; }
+
+form.card label { display: block; margin-bottom: 12px; font-size: 14px; color: var(--muted); }
+form.card label.check { display: flex; gap: 8px; align-items: center; color: var(--ink); }
+input, select, textarea {
+  display: block; width: 100%; margin-top: 4px; padding: 8px 10px;
+  border: 1px solid var(--line); border-radius: 8px; font: inherit; color: var(--ink);
+}
+input[type="checkbox"] { width: auto; margin: 0; }
+.row { display: flex; gap: 12px; }
+.row > label { flex: 1; }
+.row.between { justify-content: space-between; align-items: center; }
+
+button.primary {
+  width: 100%; padding: 10px; border: 0; border-radius: 8px;
+  background: var(--accent); color: #fff; font: inherit; font-weight: 600; cursor: pointer;
+}
+button.primary:disabled { opacity: 0.6; cursor: wait; }
+
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 16px 0; }
+.stat { background: var(--paper); border-radius: 10px; padding: 12px; }
+.stat-value { font-size: 20px; font-weight: 650; margin-top: 4px; }
+
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 600; font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+.pill {
+  display: inline-block; padding: 3px 10px; border-radius: 999px;
+  font-size: 12px; font-weight: 650; color: #fff;
+}
+.pill.good { background: var(--good); }
+.pill.warn { background: var(--warn); }
+.pill.bad { background: var(--bad); }
+
+.error {
+  background: #fdecee; color: var(--bad); border-radius: 10px;
+  padding: 12px 14px; margin-bottom: 16px; font-size: 14px;
+}
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+ul { padding-left: 20px; line-height: 1.6; }
+
+.signin { display: flex; flex-direction: column; gap: 4px; }
+.signin input { width: 220px; margin-top: 0; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { background: var(--paper); }
+tr.selected td { background: #eef2ff; }
+details.event { border-top: 1px solid var(--line); padding: 10px 0; }
+details.event summary { cursor: pointer; }
+.json-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+.json-cols pre { background: var(--paper); padding: 10px; border-radius: 8px; overflow: auto; font-size: 12px; max-height: 260px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.kpi-value { font-size: 24px; font-weight: 650; margin-top: 4px; }
+.bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin-bottom: 4px; }
+.bar span { display: block; height: 100%; background: var(--accent); }
+.tier-row { display: grid; grid-template-columns: 120px 1fr 40px; gap: 12px; align-items: center; margin: 8px 0; font-size: 14px; }
+.tier-row .num { text-align: right; }
+
+.grid.wide { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+@media (max-width: 860px) { .grid.wide { grid-template-columns: 1fr; } }
+.card { overflow-x: auto; }

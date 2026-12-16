@@ -1,0 +1,53 @@
+# ProgramDesk: plan to finish
+
+Written 2026-12-16 by the project lead. The project lead updates this file as work lands; `CLAUDE.md` stays the brief.
+
+## Where things stand (checked 2026-12-16)
+
+- Backend: 25/25 pytest tests pass on SQLite (Python 3.11).
+- Frontend: `npm ci && npm run build` succeeds (Vite, 158 kB JS).
+- The folder was **not a git repository**, so there was nowhere to commit. Phase 0 fixes that.
+- The schema is created by `Base.metadata.create_all` at import time in `main.py` (roadmap item 1).
+- Auth is static API keys mapped to three roles in `auth.py` (roadmap item 2).
+- Only one rule file exists (`rating_v1.json`, version `2026.12.1`). The code always loads the current file. A decision stores its rule version, but once the file changes, older decisions can no longer be re-run. See decision D4.
+
+## Phases
+
+Each phase ends with tests passing, the frontend building, a commit on its own branch, and a line in the CLAUDE.md decisions log.
+
+### Phase 0: housekeeping (lead decides, no owner input)
+- `git init`, `.gitignore` (node_modules, dist, .pytest_cache, *.db, .venv), baseline commit on `main`.
+- Work branches from here on: `feat/<item>`.
+
+### Phase 1: Alembic migrations (roadmap 1, lead decides)
+- Add pinned `alembic` to `requirements.txt`. Create `backend/alembic/` with an initial migration that matches the current models exactly.
+- Replace `create_all` at import time with `alembic upgrade head` (on startup in Docker, and a `conftest.py` fixture for tests).
+- Tests: the migration runs on SQLite; CI runs it on Postgres 16; a check that the models and the migration head match (autogenerate gives no diff).
+- Docs: README "Run it" and "Layout" sections.
+
+### Phase 2: OIDC sign-in and per-broker scoping (roadmap 2, **needs owner sign-off first**: auth scheme change)
+- Recommended for a demo: a local mock OIDC provider in `docker-compose.yml`, JWT validation in `auth.py` with roles and `broker_id` taken from token claims, and a `broker_id` column with filtering on every read path. Keep the demo API keys behind a flag so the README demo still works.
+- Tests for each 401/403 path, plus a test that broker A can never read broker B's submissions, claims, audit or portfolio.
+
+### Phase 3: pricing back-test (roadmap 3, **needs owner sign-off on the data source**)
+- There is no historical loss data in the repo. Recommended: a seeded synthetic loss generator that is clearly labeled as synthetic, plus a pure `backtest.py` that reports expected vs. actual loss ratio by tier, class and state. Exposed as a script and a read-only Portfolio panel.
+- The back-test **reports only**. It never changes rates. Any rate change it suggests goes to the owner.
+
+### Phase 4: deploy (roadmap 4, **owner only for anything that spends money**)
+- The lead may write infrastructure-as-code (Terraform for ECS Fargate + RDS + S3/CloudFront), a production Dockerfile, and a CI job that runs `terraform validate`/`plan` with no credentials.
+- The lead will not run `apply`, create cloud resources, or push. The owner does that.
+
+### Phase 5: demo polish (lead decides)
+- Refresh screenshots, write a 5-minute demo script (`docs/DEMO.md`), fix the README test count and API table, and do a final pass for readability.
+
+## Decisions the owner needs to make
+
+| # | Question | Lead's recommendation | Blocks |
+|---|---|---|---|
+| D1 | OIDC approach for the demo | Mock OIDC provider in docker-compose; keep the demo keys behind `PD_ALLOW_API_KEYS=1` | Phase 2 |
+| D2 | Back-test data | Synthetic, seeded, labeled as synthetic | Phase 3 |
+| D3 | Deploy scope | Lead writes IaC and validates it only; owner applies | Phase 4 |
+| D4 | Keep old rule files so past decisions stay reproducible | Yes: `rules/<version>.json`, load by stored version, no change to any number | Principle 2 |
+| D5 | Git remote / pushing | None for now; owner adds a remote when ready | CI actually running |
+
+Phases 0, 1 and 5 do not depend on any of these, so the lead works on them first.

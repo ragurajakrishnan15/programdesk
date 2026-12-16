@@ -1,0 +1,107 @@
+# ProgramDesk
+
+A small platform for running a specialty insurance program: submission intake, explainable underwriting, quote or refer or decline decisions, claims triage, and an audit trail on every decision.
+
+Built as a working demo of the stack and domain in a Program Software Engineer posting: React frontend, Python/FastAPI backend, PostgreSQL, and rating and claims logic that is explainable and testable.
+
+## What it does
+
+**Underwriting.** A broker-style submission (restaurant, fitness center, or power generation risk) is checked against appetite and footprint rules. Eligible risks are rated from a base exposure rate, then adjusted by named multiplicative factors: limit, state territory, loss history, business tenure, fire suppression, and monitored alarm. Every factor carries a reason string. The result is a quote, a referral to an underwriter, or a decline.
+
+**Claims triage.** A reported claim gets a priority (P1 to P3) and a route (complex claims, SIU review, coverage review, or standard adjuster). Flags come from late reporting, amount over the policy limit (when linked to a quoted submission), and review language in the description. The triage is deterministic and returns the reasons for each decision.
+
+**Roles.** API keys map to three roles. Underwriters rate risks, adjusters triage claims, and auditors have read-only access. Each role's permissions are enforced on the server, not just hidden in the UI.
+
+**Batch and portfolio.** `POST /api/submissions/batch` rates up to 500 risks in one transaction, like a broker's monthly bordereau. `GET /api/portfolio` returns written premium, quote rate, tier mix, and claims by route for the book of business.
+
+**Audit trail.** Each rating and triage writes an append-only event: the input, the output, and the rule version that produced it. `GET /api/audit/{id}` returns the full history of one decision.
+
+**Rules as data.** Thresholds, rates, and factors live in `backend/app/rules/rating_v1.json` with a version stamp. Compliance or actuarial teams can review the file without reading code.
+
+## Run it
+
+Backend and Postgres via Docker:
+
+    docker compose up --build
+
+Seed about 200 synthetic risks and 60 claims so the portfolio has data:
+
+    python scripts/seed_demo.py --base http://localhost:8000
+
+Frontend (in a second terminal):
+
+    cd frontend && npm install && npm run dev
+
+Open http://localhost:5173 and paste a demo key into the sign-in box: `dev-underwriter-key`, `dev-adjuster-key`, or `dev-auditor-key`. API docs are at http://localhost:8000/docs.
+
+Local without Docker (SQLite by default):
+
+    cd backend
+    python -m venv .venv && source .venv/bin/activate
+    pip install -r requirements.txt
+    uvicorn app.main:app --reload
+
+## Tests
+
+    cd backend && pytest
+
+25 tests, passing on both Postgres 16 and SQLite. They cover rating (baseline math, stacking credits, minimum premium, referral, decline, determinism), claims triage (priority, routing, SIU and coverage flags), API behavior (validation, audit writes, cross-record lookups), role enforcement (401 and 403 cases), batch rating, and the portfolio summary.
+
+CI runs the backend tests against a Postgres 16 service container and builds the frontend (`.github/workflows/ci.yml`).
+
+## API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/health` | Liveness and current rule version |
+| GET | `/api/rules` | Classes, limits, and footprint for the UI |
+| POST | `/api/submissions` | Rate a risk, store it, write audit event |
+| GET | `/api/submissions` | Recent submissions |
+| GET | `/api/submissions/{id}` | One submission with factors and reasons |
+| POST | `/api/claims` | Triage a claim, optionally against a quoted submission's limit |
+| GET | `/api/claims` | Claims queue, sorted by priority |
+| POST | `/api/submissions/batch` | Rate up to 500 risks in one transaction |
+| GET | `/api/audit/{entity_id}` | Audit trail for a submission or claim |
+| GET | `/api/portfolio` | Book-of-business summary |
+
+Every route except health and rules requires an `x-api-key` header.
+
+## Screenshots
+
+Portfolio view (seeded data):
+
+![Portfolio](docs/portfolio.png)
+
+Submissions with the audit trail for a declined risk:
+
+![Submissions](docs/submissions.png)
+
+## Layout
+
+    backend/
+      app/
+        rating.py        pure rating engine, returns factors and reasons
+        claims.py        pure triage engine
+        rules/           versioned rule file
+        main.py          FastAPI routes and audit writes
+        models.py        SQLAlchemy models (JSON columns work on Postgres and SQLite)
+      tests/
+    frontend/
+      src/components/    Underwriting, Submissions, AuditTrail, Claims, Portfolio
+    scripts/seed_demo.py
+    .github/workflows/ci.yml
+    docker-compose.yml   Postgres 16 + API
+
+## Design choices
+
+- **Pure engines, thin API.** Rating and triage are plain functions with no database access, so they're fast to test and easy to reuse in batch jobs.
+- **Explainability first.** Every number traces back to a named factor. This is the property underwriters and auditors ask for first, and it's why the engine is rule-based rather than a black-box model.
+- **Versioned decisions.** The rule version is stored with every output, so a quote from six months ago can be reproduced exactly.
+- **Postgres in production, SQLite for tests.** The same SQLAlchemy models run on both.
+
+## Next steps
+
+- Alembic migrations for schema changes
+- Replace API keys with OIDC sign-in and per-broker data scoping
+- Pricing back-test against historical loss data
+- Deploy the API to AWS (ECS Fargate with RDS Postgres) and the frontend to S3 and CloudFront
