@@ -30,9 +30,10 @@ Each phase ends with tests passing, the frontend building, a commit on its own b
 - `rules/rating_v1.json` renamed byte-for-byte to `rules/2026.12.1.json`; `rules/CURRENT` names the active version; `load_rules(version)` loads by stored version and rejects unknown, malformed or mismatched versions.
 - Tests: a stored submission and a stored claim re-run under their stored version give identical results; an old decision stays reproducible after a hypothetical newer version ships (test data only). No rule numbers changed.
 
-### Phase 2: OIDC sign-in and per-broker scoping (roadmap 2, **needs owner sign-off first**: auth scheme change)
+### Phase 2: OIDC sign-in and per-broker scoping (roadmap 2, approved via D1) — DONE 2026-12-16
 - Recommended for a demo: a local mock OIDC provider in `docker-compose.yml`, JWT validation in `auth.py` with roles and `broker_id` taken from token claims, and a `broker_id` column with filtering on every read path. Keep the demo API keys behind a flag so the README demo still works.
 - Tests for each 401/403 path, plus a test that broker A can never read broker B's submissions, claims, audit or portfolio.
+- Done: RS256 JWT validation against JWKS (issuer, audience, expiry, subject), role and `broker_id` from claims, fail closed without `broker_id`, `"*"` = program-wide. Migration `0002` adds `broker_id` to submissions, claims and audit_events, and every read path filters on it. Demo keys are off unless `PD_ALLOW_API_KEYS=1` (compose sets it). Mock provider `ghcr.io/navikt/mock-oauth2-server:2.1.10` in compose, plus `scripts/demo_token.py`. 48 tests. Leftover: the compose and mock provider were not run locally (Docker daemon off), so check the first `docker compose up`; the frontend takes a pasted token, with no redirect login flow.
 
 ### Phase 3: pricing back-test (roadmap 3, **needs owner sign-off on the data source**)
 - There is no historical loss data in the repo. Recommended: a seeded synthetic loss generator that is clearly labeled as synthetic, plus a pure `backtest.py` that reports expected vs. actual loss ratio by tier, class and state. Exposed as a script and a read-only Portfolio panel.

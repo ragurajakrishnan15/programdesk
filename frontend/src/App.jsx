@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { getApiKey, setApiKey } from "./api.js";
+import { getApiKey, isToken, setApiKey, tokenClaims } from "./api.js";
 import Underwriting from "./components/Underwriting.jsx";
 import Submissions from "./components/Submissions.jsx";
 import Claims from "./components/Claims.jsx";
@@ -17,6 +17,18 @@ const ROLE_HINT = {
   "dev-adjuster-key": "adjuster",
   "dev-auditor-key": "auditor",
 };
+
+function whoAmI(value) {
+  const v = value.trim();
+  if (!v) return "not signed in";
+  if (isToken(v)) {
+    const c = tokenClaims(v);
+    if (!c) return "token";
+    const scope = c.broker_id === "*" ? "all brokers" : c.broker_id ?? "no broker";
+    return `${c.role ?? "no role"} · ${scope}`;
+  }
+  return ROLE_HINT[v] ? `${ROLE_HINT[v]} · demo key` : "custom key";
+}
 
 export default function App() {
   const [tab, setTab] = useState("underwriting");
@@ -37,13 +49,13 @@ export default function App() {
         </div>
         <div className="signin">
           <input
-            placeholder="API key"
+            placeholder="Demo key or access token"
             value={key}
             onChange={(e) => setKey(e.target.value)}
             onBlur={(e) => save(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && save(e.target.value)}
           />
-          <span className="muted small">{ROLE_HINT[key.trim()] ?? (key ? "custom key" : "not signed in")}</span>
+          <span className="muted small">{whoAmI(key)}</span>
         </div>
         <nav>
           {TABS.map((t) => (

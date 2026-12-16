@@ -8,6 +8,8 @@ import pytest
 # Must run before anything imports app.db.
 _tmp = tempfile.mkdtemp()
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{os.path.join(_tmp, 'test.db')}")
+# Most API tests use the demo keys; test_oidc.py covers bearer tokens and the flag being off.
+os.environ.setdefault("PD_ALLOW_API_KEYS", "1")
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 

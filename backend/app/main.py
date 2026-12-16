@@ -6,7 +6,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from . import models, schemas
-from .auth import require
+from .auth import Principal, require
 from .claims import triage
 from .db import get_db
 from .rating import Decision, load_rules, rate
@@ -23,16 +23,38 @@ app.add_middleware(
 )
 
 
+# Per-broker scoping. A broker-scoped caller (token with a broker_id) sees only its
+# own broker's rows; program-wide callers (broker_id "*" or a demo API key) see all.
+# Rows from another broker answer 404, not 403, so their existence does not leak.
+
+def _scoped(stmt, model, who: Principal):
+    return stmt if who.broker_id is None else stmt.where(model.broker_id == who.broker_id)
+
+
+def _visible(rec, who: Principal) -> bool:
+    return rec is not None and (who.broker_id is None or rec.broker_id == who.broker_id)
+
+
+def _broker_for_write(requested: str | None, who: Principal) -> str | None:
+    if who.broker_id is None:
+        return requested
+    if requested not in (None, who.broker_id):
+        raise HTTPException(403, "Cannot write records for another broker")
+    return who.broker_id
+
+
 def _audit(db: Session, entity_type: str, entity_id: str, action: str,
-           rule_version: str, inp: dict, out: dict) -> None:
+           rule_version: str, inp: dict, out: dict, broker_id: str | None) -> None:
     db.add(models.AuditEvent(entity_type=entity_type, entity_id=entity_id, action=action,
-                             rule_version=rule_version, input=inp, output=out))
+                             rule_version=rule_version, input=inp, output=out,
+                             broker_id=broker_id))
 
 
 def _submission_view(rec: models.Submission) -> dict:
     return {
         "id": rec.id,
         "created_at": rec.created_at.isoformat(),
+        "broker_id": rec.broker_id,
         "business_name": rec.business_name,
         "state": rec.state,
         "business_class": rec.business_class,
@@ -49,6 +71,7 @@ def _claim_view(rec: models.Claim) -> dict:
     return {
         "id": rec.id,
         "created_at": rec.created_at.isoformat(),
+        "broker_id": rec.broker_id,
         "submission_id": rec.submission_id,
         "loss_type": rec.loss_type,
         "reported_amount": rec.reported_amount,
@@ -60,10 +83,13 @@ def _claim_view(rec: models.Claim) -> dict:
     }
 
 
-def _create_submission(db: Session, body: schemas.SubmissionIn) -> models.Submission:
-    payload = body.model_dump(mode="json")
+def _create_submission(db: Session, body: schemas.SubmissionIn, who: Principal) -> models.Submission:
+    broker_id = _broker_for_write(body.broker_id, who)
+    # The rating input is the risk only; who submitted it is stored alongside.
+    payload = body.model_dump(mode="json", exclude={"broker_id"})
     result = rate(payload)
     rec = models.Submission(
+        broker_id=broker_id,
         business_name=body.business_name,
         state=body.state.upper(),
         business_class=body.business_class,
@@ -77,7 +103,7 @@ def _create_submission(db: Session, body: schemas.SubmissionIn) -> models.Submis
     )
     db.add(rec)
     db.flush()
-    _audit(db, "submission", rec.id, "rated", result.rule_version, payload, result.to_dict())
+    _audit(db, "submission", rec.id, "rated", result.rule_version, payload, result.to_dict(), broker_id)
     return rec
 
 
@@ -100,17 +126,17 @@ def rules_summary():
 
 @app.post("/api/submissions", status_code=201)
 def create_submission(body: schemas.SubmissionIn, db: Session = Depends(get_db),
-                      _=Depends(require("submissions:write"))):
-    rec = _create_submission(db, body)
+                      who: Principal = Depends(require("submissions:write"))):
+    rec = _create_submission(db, body, who)
     db.commit()
     return _submission_view(rec)
 
 
 @app.post("/api/submissions/batch", status_code=201)
 def create_submissions_batch(body: schemas.BatchIn, db: Session = Depends(get_db),
-                             _=Depends(require("submissions:write"))):
+                             who: Principal = Depends(require("submissions:write"))):
     """Rate many risks in one transaction, e.g. a broker's monthly bordereau."""
-    recs = [_create_submission(db, item) for item in body.items]
+    recs = [_create_submission(db, item, who) for item in body.items]
     db.commit()
     decisions = Counter(r.decision for r in recs)
     return {
@@ -124,34 +150,42 @@ def create_submissions_batch(body: schemas.BatchIn, db: Session = Depends(get_db
 
 
 @app.get("/api/submissions")
-def list_submissions(db: Session = Depends(get_db), _=Depends(require("submissions:read"))):
-    rows = db.scalars(select(models.Submission).order_by(models.Submission.created_at.desc()).limit(100))
+def list_submissions(db: Session = Depends(get_db),
+                     who: Principal = Depends(require("submissions:read"))):
+    stmt = _scoped(select(models.Submission), models.Submission, who)
+    rows = db.scalars(stmt.order_by(models.Submission.created_at.desc()).limit(100))
     return [_submission_view(r) for r in rows]
 
 
 @app.get("/api/submissions/{submission_id}")
 def get_submission(submission_id: str, db: Session = Depends(get_db),
-                   _=Depends(require("submissions:read"))):
+                   who: Principal = Depends(require("submissions:read"))):
     rec = db.get(models.Submission, submission_id)
-    if rec is None:
+    if not _visible(rec, who):
         raise HTTPException(404, "Submission not found")
     return _submission_view(rec)
 
 
 @app.post("/api/claims", status_code=201)
 def create_claim(body: schemas.ClaimIn, db: Session = Depends(get_db),
-                 _=Depends(require("claims:write"))):
+                 who: Principal = Depends(require("claims:write"))):
     policy_limit = None
     if body.submission_id:
         sub = db.get(models.Submission, body.submission_id)
-        if sub is None:
+        if not _visible(sub, who):
             raise HTTPException(404, "Submission not found")
+        if body.broker_id not in (None, sub.broker_id):
+            raise HTTPException(422, "broker_id does not match the linked submission")
+        broker_id = sub.broker_id
         if sub.decision == Decision.QUOTE:
             policy_limit = float(sub.payload["limit"])
+    else:
+        broker_id = _broker_for_write(body.broker_id, who)
 
-    result = triage(body.model_dump(), policy_limit=policy_limit, rules=load_rules())
-    payload = body.model_dump(mode="json")
+    result = triage(body.model_dump(exclude={"broker_id"}), policy_limit=policy_limit, rules=load_rules())
+    payload = body.model_dump(mode="json", exclude={"broker_id"})
     rec = models.Claim(
+        broker_id=broker_id,
         submission_id=body.submission_id,
         loss_type=body.loss_type,
         reported_amount=body.reported_amount,
@@ -163,25 +197,23 @@ def create_claim(body: schemas.ClaimIn, db: Session = Depends(get_db),
     )
     db.add(rec)
     db.flush()
-    _audit(db, "claim", rec.id, "triaged", result.rule_version, payload, result.to_dict())
+    _audit(db, "claim", rec.id, "triaged", result.rule_version, payload, result.to_dict(), broker_id)
     db.commit()
     return _claim_view(rec)
 
 
 @app.get("/api/claims")
-def list_claims(db: Session = Depends(get_db), _=Depends(require("claims:read"))):
-    rows = db.scalars(
-        select(models.Claim).order_by(models.Claim.priority, models.Claim.created_at.desc()).limit(200)
-    )
+def list_claims(db: Session = Depends(get_db), who: Principal = Depends(require("claims:read"))):
+    stmt = _scoped(select(models.Claim), models.Claim, who)
+    rows = db.scalars(stmt.order_by(models.Claim.priority, models.Claim.created_at.desc()).limit(200))
     return [_claim_view(r) for r in rows]
 
 
 @app.get("/api/audit/{entity_id}")
-def audit_trail(entity_id: str, db: Session = Depends(get_db), _=Depends(require("audit:read"))):
-    rows = db.scalars(
-        select(models.AuditEvent).where(models.AuditEvent.entity_id == entity_id)
-        .order_by(models.AuditEvent.id)
-    )
+def audit_trail(entity_id: str, db: Session = Depends(get_db),
+                who: Principal = Depends(require("audit:read"))):
+    stmt = select(models.AuditEvent).where(models.AuditEvent.entity_id == entity_id)
+    rows = db.scalars(_scoped(stmt, models.AuditEvent, who).order_by(models.AuditEvent.id))
     return [
         {"action": r.action, "rule_version": r.rule_version, "created_at": r.created_at.isoformat(),
          "input": r.input, "output": r.output}
@@ -190,9 +222,9 @@ def audit_trail(entity_id: str, db: Session = Depends(get_db), _=Depends(require
 
 
 @app.get("/api/portfolio")
-def portfolio(db: Session = Depends(get_db), _=Depends(require("portfolio:read"))):
-    subs = db.scalars(select(models.Submission)).all()
-    claims = db.scalars(select(models.Claim)).all()
+def portfolio(db: Session = Depends(get_db), who: Principal = Depends(require("portfolio:read"))):
+    subs = db.scalars(_scoped(select(models.Submission), models.Submission, who)).all()
+    claims = db.scalars(_scoped(select(models.Claim), models.Claim, who)).all()
 
     by_class: dict[str, dict] = defaultdict(lambda: {"submissions": 0, "quoted": 0, "referred": 0,
                                                      "declined": 0, "written_premium": 0.0})

@@ -4,12 +4,31 @@ const KEY_STORAGE = "programdesk.apiKey";
 export const getApiKey = () => localStorage.getItem(KEY_STORAGE) ?? "";
 export const setApiKey = (key) => localStorage.setItem(KEY_STORAGE, key.trim());
 
+// The sign-in box takes either a demo API key or an OIDC access token (a JWT).
+export const isToken = (value) => /^eyJ[\w-]*\.[\w-]+\.[\w-]*$/.test(value.trim());
+
+// Read the claims of a token for display only. The server verifies the signature.
+export function tokenClaims(value) {
+  try {
+    const part = value.trim().split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    return JSON.parse(atob(part.padEnd(part.length + ((4 - (part.length % 4)) % 4), "=")));
+  } catch {
+    return null;
+  }
+}
+
+function authHeader() {
+  const cred = getApiKey();
+  if (!cred) return {};
+  return isToken(cred) ? { Authorization: `Bearer ${cred}` } : { "x-api-key": cred };
+}
+
 async function request(path, options = {}) {
   const res = await fetch(`${BASE}${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
-      "x-api-key": getApiKey(),
+      ...authHeader(),
       ...(options.headers ?? {}),
     },
   });

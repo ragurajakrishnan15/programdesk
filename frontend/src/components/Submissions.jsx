@@ -37,12 +37,13 @@ export default function Submissions() {
         ) : (
           <table>
             <thead>
-              <tr><th>Business</th><th>Class</th><th>State</th><th>Decision</th><th className="num">Premium</th></tr>
+              <tr><th>Business</th><th>Broker</th><th>Class</th><th>State</th><th>Decision</th><th className="num">Premium</th></tr>
             </thead>
             <tbody>
               {rows.slice(0, PAGE).map((r) => (
                 <tr key={r.id} className={`clickable ${selected?.id === r.id ? "selected" : ""}`} onClick={() => open(r)}>
                   <td>{r.business_name}</td>
+                  <td className="muted">{r.broker_id ?? "—"}</td>
                   <td>{r.business_class.replace(/_/g, " ")}</td>
                   <td>{r.state}</td>
                   <td><span className={`pill ${TONE[r.decision]}`}>{r.decision}</span></td>

@@ -2,7 +2,9 @@
 
     python scripts/seed_demo.py --base http://localhost:8000
 
-Uses only the standard library. Random seed is fixed so the demo data is reproducible.
+Uses the demo API keys, so the API must run with PD_ALLOW_API_KEYS=1 (docker-compose
+sets it). Risks are spread across three synthetic brokers; claims inherit the broker of
+their submission. Uses only the standard library. Random seed is fixed so the demo data is reproducible.
 """
 
 import argparse
@@ -16,6 +18,7 @@ CLASSES = {
     "fitness_center": (200, 3_000),          # members
     "power_generation": (5, 120),            # MW
 }
+BROKERS = ["BRK-001", "BRK-002", "BRK-003"]  # synthetic brokers for per-broker scoping demos
 STATES = ["NY", "NJ", "TX", "IL", "CA", "OH", "WY"]  # WY is outside footprint on purpose
 CLAIM_TEXT = [
     "Kitchen fire damaged the cooking line and dining room.",
@@ -45,7 +48,7 @@ def main() -> None:
     rng = random.Random(42)
 
     items = []
-    for _ in range(args.submissions):
+    for i in range(args.submissions):
         cls = rng.choice(list(CLASSES))
         lo, hi = CLASSES[cls]
         items.append({
@@ -58,6 +61,8 @@ def main() -> None:
             "years_in_business": rng.randint(0, 25),
             "fire_suppression": rng.random() < 0.6,
             "alarm_monitored": rng.random() < 0.5,
+            # Assigned round-robin, not from rng, so the risks match earlier seeds exactly.
+            "broker_id": BROKERS[i % len(BROKERS)],
         })
     batch = post(args.base, "/api/submissions/batch", {"items": items}, "dev-underwriter-key")
     print("batch:", {k: v for k, v in batch.items() if k != "ids"})
