@@ -9,13 +9,19 @@ services:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U programdesk"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
 
   api:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://programdesk:programdesk@db:5432/programdesk
     depends_on:
-      - db
+      db:
+        condition: service_healthy
     ports:
       - "8000:8000"
 

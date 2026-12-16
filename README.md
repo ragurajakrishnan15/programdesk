@@ -20,7 +20,7 @@ Built as a working demo of the stack and domain in a Program Software Engineer p
 
 ## Run it
 
-Backend and Postgres via Docker:
+Backend and Postgres via Docker (the API container runs `alembic upgrade head` before it starts serving):
 
     docker compose up --build
 
@@ -39,15 +39,30 @@ Local without Docker (SQLite by default):
     cd backend
     python -m venv .venv && source .venv/bin/activate
     pip install -r requirements.txt
+    alembic upgrade head          # create or update the schema (programdesk.db)
     uvicorn app.main:app --reload
+
+The API does not create tables itself; Alembic owns the schema. Run `alembic upgrade head` again whenever you pull a new migration. Both commands read `DATABASE_URL`, so the same steps work against Postgres.
+
+If you have a database created by an older version of ProgramDesk (before migrations), its tables already match the first migration. Mark it as migrated once with `alembic stamp 0001`, then use `alembic upgrade head` as usual.
+
+## Schema changes
+
+    cd backend
+    # edit app/models.py, then:
+    alembic revision --autogenerate -m "describe the change"
+    # review the generated file in alembic/versions/, then:
+    alembic upgrade head
+
+`tests/test_migrations.py` fails if the models and the migrations drift apart, and CI runs `alembic check` against Postgres 16.
 
 ## Tests
 
     cd backend && pytest
 
-25 tests, passing on both Postgres 16 and SQLite. They cover rating (baseline math, stacking credits, minimum premium, referral, decline, determinism), claims triage (priority, routing, SIU and coverage flags), API behavior (validation, audit writes, cross-record lookups), role enforcement (401 and 403 cases), batch rating, and the portfolio summary.
+28 tests, passing on both Postgres 16 and SQLite. The test database is built by running the Alembic migrations, the same way production builds it. They cover rating (baseline math, stacking credits, minimum premium, referral, decline, determinism), claims triage (priority, routing, SIU and coverage flags), API behavior (validation, audit writes, cross-record lookups), role enforcement (401 and 403 cases), batch rating, the portfolio summary, and migrations (the database is at head, the models match the migrations, and downgrade then upgrade round-trips).
 
-CI runs the backend tests against a Postgres 16 service container and builds the frontend (`.github/workflows/ci.yml`).
+CI applies the migrations to a Postgres 16 service container, runs `alembic check`, runs the backend tests there, and builds the frontend (`.github/workflows/ci.yml`).
 
 ## API
 
@@ -85,6 +100,8 @@ Submissions with the audit trail for a declined risk:
         rules/           versioned rule file
         main.py          FastAPI routes and audit writes
         models.py        SQLAlchemy models (JSON columns work on Postgres and SQLite)
+      alembic/           schema migrations (versions/0001_initial_schema.py, ...)
+      alembic.ini
       tests/
     frontend/
       src/components/    Underwriting, Submissions, AuditTrail, Claims, Portfolio
@@ -97,11 +114,10 @@ Submissions with the audit trail for a declined risk:
 - **Pure engines, thin API.** Rating and triage are plain functions with no database access, so they're fast to test and easy to reuse in batch jobs.
 - **Explainability first.** Every number traces back to a named factor. This is the property underwriters and auditors ask for first, and it's why the engine is rule-based rather than a black-box model.
 - **Versioned decisions.** The rule version is stored with every output, so a quote from six months ago can be reproduced exactly.
-- **Postgres in production, SQLite for tests.** The same SQLAlchemy models run on both.
+- **Postgres in production, SQLite for tests.** The same SQLAlchemy models and the same Alembic migrations run on both.
 
 ## Next steps
 
-- Alembic migrations for schema changes
 - Replace API keys with OIDC sign-in and per-broker data scoping
 - Pricing back-test against historical loss data
 - Deploy the API to AWS (ECS Fargate with RDS Postgres) and the frontend to S3 and CloudFront

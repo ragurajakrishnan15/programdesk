@@ -1,0 +1,5 @@
+# Keep LF in the repo and in checkouts so Dockerfiles, shell commands and
+# YAML behave the same on Windows and Linux. Binary assets are left alone.
+* text=auto eol=lf
+*.png binary
+*.jpg binary

@@ -8,10 +8,11 @@ from sqlalchemy.orm import Session
 from . import models, schemas
 from .auth import require
 from .claims import triage
-from .db import Base, engine, get_db
+from .db import get_db
 from .rating import Decision, load_rules, rate
 
-Base.metadata.create_all(bind=engine)
+# The schema is owned by Alembic (backend/alembic). Run `alembic upgrade head`
+# before starting the API; the Docker image does this on startup.
 
 app = FastAPI(title="ProgramDesk API", version="0.2.0")
 app.add_middleware(
