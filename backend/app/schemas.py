@@ -5,6 +5,8 @@ from pydantic import BaseModel, Field, model_validator
 
 BusinessClass = Literal["restaurant", "fitness_center", "power_generation"]
 LimitOption = Literal[1000000, 2000000, 5000000]
+BrokerId = Field(default=None, min_length=1, max_length=40, pattern=r"^[A-Za-z0-9_-]+$",
+                 description="Broker the record belongs to. Broker-scoped callers may omit it.")
 LossType = Literal["property_fire", "business_interruption", "liability_slip_fall", "equipment_breakdown"]
 
 
@@ -18,6 +20,7 @@ class SubmissionIn(BaseModel):
     years_in_business: int = Field(ge=0, le=150)
     fire_suppression: bool = False
     alarm_monitored: bool = False
+    broker_id: str | None = BrokerId
 
 
 class BatchIn(BaseModel):
@@ -26,6 +29,7 @@ class BatchIn(BaseModel):
 
 class ClaimIn(BaseModel):
     submission_id: str | None = None
+    broker_id: str | None = BrokerId
     loss_type: LossType
     date_of_loss: date
     reported_date: date

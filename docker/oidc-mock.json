@@ -1,0 +1,20 @@
+{
+  "interactiveLogin": true,
+  "httpServer": "NettyWrapper",
+  "tokenCallbacks": [
+    {
+      "issuerId": "programdesk",
+      "tokenExpiry": 3600,
+      "requestMappings": [
+        {"requestParam": "scope", "match": "uw-brk-001",
+         "claims": {"sub": "uw.one@brk-001", "aud": ["programdesk-api"], "role": "underwriter", "broker_id": "BRK-001"}},
+        {"requestParam": "scope", "match": "adj-brk-001",
+         "claims": {"sub": "adj.one@brk-001", "aud": ["programdesk-api"], "role": "adjuster", "broker_id": "BRK-001"}},
+        {"requestParam": "scope", "match": "uw-brk-002",
+         "claims": {"sub": "uw.two@brk-002", "aud": ["programdesk-api"], "role": "underwriter", "broker_id": "BRK-002"}},
+        {"requestParam": "scope", "match": "auditor-program",
+         "claims": {"sub": "auditor@program", "aud": ["programdesk-api"], "role": "auditor", "broker_id": "*"}}
+      ]
+    }
+  ]
+}

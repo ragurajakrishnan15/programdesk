@@ -20,6 +20,7 @@ class Submission(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    broker_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     business_name: Mapped[str] = mapped_column(String(200))
     state: Mapped[str] = mapped_column(String(2))
     business_class: Mapped[str] = mapped_column(String(40))
@@ -37,6 +38,7 @@ class Claim(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_id)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    broker_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     submission_id: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
     loss_type: Mapped[str] = mapped_column(String(40))
     reported_amount: Mapped[float] = mapped_column(Float)
@@ -56,6 +58,7 @@ class AuditEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     entity_type: Mapped[str] = mapped_column(String(20))
     entity_id: Mapped[str] = mapped_column(String(32), index=True)
+    broker_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
     action: Mapped[str] = mapped_column(String(40))
     rule_version: Mapped[str] = mapped_column(String(32))
     input: Mapped[dict] = mapped_column(JSON)

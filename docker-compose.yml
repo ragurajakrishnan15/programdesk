@@ -15,13 +15,34 @@ services:
       timeout: 5s
       retries: 15
 
+  # Local mock OIDC provider for demos only (D1). Issues signed JWTs with the
+  # role and broker_id claims defined in docker/oidc-mock.json.
+  oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+    environment:
+      SERVER_PORT: "8080"
+      JSON_CONFIG_PATH: /config/oidc-mock.json
+    volumes:
+      - ./docker/oidc-mock.json:/config/oidc-mock.json:ro
+    ports:
+      - "8080:8080"
+
   api:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://programdesk:programdesk@db:5432/programdesk
+      # Tokens are requested from localhost:8080 by the browser or scripts, so that is
+      # their issuer; the API fetches signing keys over the compose network.
+      OIDC_ISSUER: http://localhost:8080/programdesk
+      OIDC_JWKS_URL: http://oidc:8080/programdesk/jwks
+      OIDC_AUDIENCE: programdesk-api
+      # Demo API keys stay available for the README walkthrough. Unset to require OIDC.
+      PD_ALLOW_API_KEYS: "1"
     depends_on:
       db:
         condition: service_healthy
+      oidc:
+        condition: service_started
     ports:
       - "8000:8000"
 

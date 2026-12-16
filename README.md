@@ -10,7 +10,7 @@ Built as a working demo of the stack and domain in a Program Software Engineer p
 
 **Claims triage.** A reported claim gets a priority (P1 to P3) and a route (complex claims, SIU review, coverage review, or standard adjuster). Flags come from late reporting, amount over the policy limit (when linked to a quoted submission), and review language in the description. The triage is deterministic and returns the reasons for each decision.
 
-**Roles.** API keys map to three roles. Underwriters rate risks, adjusters triage claims, and auditors have read-only access. Each role's permissions are enforced on the server, not just hidden in the UI.
+**Sign-in, roles and broker scoping.** Callers sign in with OIDC. The API validates the bearer token's signature against the provider's keys, along with issuer, audience and expiry. It reads two claims: `role` (underwriter, adjuster or auditor) and `broker_id`. Underwriters rate risks, adjusters triage claims, and auditors have read-only access. A caller with a broker id sees only that broker's submissions, claims, audit trail and portfolio. Records from another broker answer 404. `broker_id: "*"` marks program-wide staff, and a token without `broker_id` is refused. All of this is enforced on the server, not just hidden in the UI. For the demo, docker-compose runs a local mock OIDC provider. The original demo API keys still work when `PD_ALLOW_API_KEYS=1`; they are program-wide and off by default.
 
 **Batch and portfolio.** `POST /api/submissions/batch` rates up to 500 risks in one transaction, like a broker's monthly bordereau. `GET /api/portfolio` returns written premium, quote rate, tier mix, and claims by route for the book of business.
 
@@ -36,13 +36,22 @@ Frontend (in a second terminal):
 
 Open http://localhost:5173 and paste a demo key into the sign-in box: `dev-underwriter-key`, `dev-adjuster-key`, or `dev-auditor-key`. API docs are at http://localhost:8000/docs.
 
+To sign in as a broker-scoped user instead, get a token from the mock OIDC provider and paste it into the same box:
+
+    python scripts/demo_token.py uw-brk-001       # underwriter at broker BRK-001
+    python scripts/demo_token.py adj-brk-001      # adjuster at broker BRK-001
+    python scripts/demo_token.py uw-brk-002       # underwriter at broker BRK-002
+    python scripts/demo_token.py auditor-program  # auditor, all brokers
+
+The seed script spreads its risks across BRK-001, BRK-002 and BRK-003. Signed in as `uw-brk-001`, you see only BRK-001's book. Profiles live in `docker/oidc-mock.json`. Outside Docker, the API accepts tokens when `OIDC_ISSUER` (and optionally `OIDC_JWKS_URL` and `OIDC_AUDIENCE`) are set, and demo keys when `PD_ALLOW_API_KEYS=1`.
+
 Local without Docker (SQLite by default):
 
     cd backend
     python -m venv .venv && source .venv/bin/activate
     pip install -r requirements.txt
     alembic upgrade head          # create or update the schema (programdesk.db)
-    uvicorn app.main:app --reload
+    PD_ALLOW_API_KEYS=1 uvicorn app.main:app --reload
 
 The API does not create tables itself; Alembic owns the schema. Run `alembic upgrade head` again whenever you pull a new migration. Both commands read `DATABASE_URL`, so the same steps work against Postgres.
 
@@ -62,7 +71,7 @@ If you have a database created by an older version of ProgramDesk (before migrat
 
     cd backend && pytest
 
-33 tests, passing on both Postgres 16 and SQLite. The test database is built by running the Alembic migrations, the same way production builds it. They cover rating (baseline math, stacking credits, minimum premium, referral, decline, determinism), claims triage (priority, routing, SIU and coverage flags), API behavior (validation, audit writes, cross-record lookups), role enforcement (401 and 403 cases), batch rating, the portfolio summary, rule versioning (stored decisions re-run under their stored version give the same result, even after a newer version ships), and migrations (the database is at head, the models match the migrations, and downgrade then upgrade round-trips).
+48 tests, passing on both Postgres 16 and SQLite. The test database is built by running the Alembic migrations, the same way production builds it. They cover rating (baseline math, stacking credits, minimum premium, referral, decline, determinism), claims triage (priority, routing, SIU and coverage flags), API behavior (validation, audit writes, cross-record lookups), role enforcement and OIDC sign-in (every 401 and 403 path: expired, wrong issuer or audience, bad signature, unsigned, no broker claim, unknown role, keys off by default), per-broker isolation (broker A can never read broker B's submissions, claims, audit or portfolio), batch rating, the portfolio summary, rule versioning (stored decisions re-run under their stored version give the same result, even after a newer version ships), and migrations (the database is at head, the models match the migrations, and downgrade then upgrade round-trips).
 
 CI applies the migrations to a Postgres 16 service container, runs `alembic check`, runs the backend tests there, and builds the frontend (`.github/workflows/ci.yml`).
 
@@ -81,7 +90,7 @@ CI applies the migrations to a Postgres 16 service container, runs `alembic chec
 | GET | `/api/audit/{entity_id}` | Audit trail for a submission or claim |
 | GET | `/api/portfolio` | Book-of-business summary |
 
-Every route except health and rules requires an `x-api-key` header.
+Every route except health and rules requires `Authorization: Bearer <token>`, or `x-api-key` when demo keys are enabled. Results are limited to the caller's broker.
 
 ## Screenshots
 
@@ -107,9 +116,11 @@ Submissions with the audit trail for a declined risk:
       tests/
     frontend/
       src/components/    Underwriting, Submissions, AuditTrail, Claims, Portfolio
-    scripts/seed_demo.py
+    scripts/seed_demo.py     demo data (uses the demo keys)
+    scripts/demo_token.py    demo tokens from the mock OIDC provider
+    docker/oidc-mock.json    mock OIDC provider: demo users, roles and brokers
     .github/workflows/ci.yml
-    docker-compose.yml   Postgres 16 + API
+    docker-compose.yml   Postgres 16 + mock OIDC provider + API
 
 ## Design choices
 
@@ -120,6 +131,5 @@ Submissions with the audit trail for a declined risk:
 
 ## Next steps
 
-- Replace API keys with OIDC sign-in and per-broker data scoping
 - Pricing back-test against historical loss data
 - Deploy the API to AWS (ECS Fargate with RDS Postgres) and the frontend to S3 and CloudFront
