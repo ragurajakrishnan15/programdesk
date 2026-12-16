@@ -16,13 +16,16 @@ Terraform in `infra/terraform/` describes the target from the roadmap:
 
     cd infra/terraform
     terraform init                      # add a remote state backend first if you want one
-    terraform plan -out plan.tfplan     # review
+    # Pass the git SHA as the image tag (there is no default; "latest" is not used).
+    # bash:        TAG=$(git rev-parse --short HEAD)
+    # PowerShell:  $TAG = git rev-parse --short HEAD
+    terraform plan -var api_image_tag=$TAG -out plan.tfplan     # review
     terraform apply plan.tfplan
 
     # API image
     aws ecr get-login-password | docker login --username AWS --password-stdin <ecr_repository_url>
-    docker build -f backend/Dockerfile.prod -t <ecr_repository_url>:latest backend
-    docker push <ecr_repository_url>:latest
+    docker build -f backend/Dockerfile.prod -t <ecr_repository_url>:$TAG backend
+    docker push <ecr_repository_url>:$TAG
     aws ecs update-service --cluster programdesk --service programdesk-api --force-new-deployment
 
     # Frontend (empty VITE_API_URL means "same origin")
@@ -45,3 +48,8 @@ Terraform in `infra/terraform/` describes the target from the roadmap:
 - API tasks run in public subnets with public IPs to avoid a NAT gateway. Their security group admits only the load balancer.
 - CloudFront talks to the load balancer over HTTP inside AWS, and the load balancer admits only CloudFront's address ranges. Viewers always get HTTPS.
 - Local Terraform state. Add an S3 backend before more than one person applies.
+
+## Demo-grade settings to harden before real use
+
+- **CloudFront to ALB is plain HTTP.** `frontend.tf` sets `origin_protocol_policy = "http-only"` and `ecs.tf` has an HTTP:80 listener. To harden: add an ACM certificate, an HTTPS listener, and an https-only origin policy. Also have CloudFront send a secret custom header that the ALB checks, because the CloudFront prefix list covers every CloudFront distribution, not only this one.
+- **`--forwarded-allow-ips='*'`** in `backend/Dockerfile.prod` is safe only while the security group restricts ingress to the load balancer. Narrow it to the VPC CIDR if the API is ever exposed more widely.

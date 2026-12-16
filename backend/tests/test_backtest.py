@@ -79,3 +79,16 @@ def test_api_backtest_requires_auth_and_validates_seed():
     assert client.get("/api/backtest").status_code == 401
     assert client.get("/api/backtest", headers=ADJ).status_code == 200
     assert client.get("/api/backtest?seed=-1", headers=UW).status_code == 422
+
+
+def test_api_backtest_row_cap_applies_and_is_reported(monkeypatch):
+    from app import main
+    sub = {"business_name": "Cap Grill", "state": "NY", "business_class": "restaurant",
+           "exposure": 1_000_000, "limit": 1_000_000, "loss_count_5y": 0, "years_in_business": 6}
+    for _ in range(3):
+        client.post("/api/submissions", json=sub, headers=UW)
+    full = client.get("/api/backtest", headers=UW).json()
+    assert full["truncated"] is False and full["book"]["policies"] >= 3
+    monkeypatch.setattr(main, "BACKTEST_MAX_ROWS", 2)
+    capped = client.get("/api/backtest", headers=UW).json()
+    assert capped["truncated"] is True and capped["book"]["policies"] == 2

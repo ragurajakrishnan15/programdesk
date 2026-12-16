@@ -45,6 +45,7 @@ Open `backend/app/rules/2026.12.1.json`.
 - As `dev-auditor-key`, try to rate a risk: the server answers 403. "Roles are enforced on the server; hiding a button is not enforcement."
 - Paste the `uw-brk-001` token. The sign-in box shows "underwriter · BRK-001". The Submissions and Portfolio views now show only BRK-001's book.
 - "A broker can never read another broker's submissions, claims, audit trail or portfolio. Those records answer 404, so they don't even reveal they exist."
+- Note: the demo API keys are program-wide and see every broker. To show per-broker scoping, sign in with an OIDC token from `scripts/demo_token.py`, or set `PD_ALLOW_API_KEYS=0` in compose.
 
 ## 6. Portfolio and pricing back-test (1 minute)
 

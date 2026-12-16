@@ -15,7 +15,7 @@ from pathlib import Path
 # One file per rule version (rules/<version>.json), never edited once a decision
 # has used it. rules/CURRENT names the version that new decisions use.
 RULES_DIR = Path(__file__).parent / "rules"
-_VERSION_RE = re.compile(r"^[0-9A-Za-z][0-9A-Za-z._-]*$")
+_VERSION_RE = re.compile(r"[0-9A-Za-z][0-9A-Za-z._-]*")
 
 
 class Decision:
@@ -42,7 +42,7 @@ def load_rules(version: str | None = None, rules_dir: Path | str | None = None) 
     """
     folder = Path(rules_dir or RULES_DIR)
     version = version or current_version(folder)
-    if not _VERSION_RE.match(version):
+    if not _VERSION_RE.fullmatch(version):
         raise ValueError(f"Invalid rule version {version!r}")
     path = folder / f"{version}.json"
     if not path.is_file():

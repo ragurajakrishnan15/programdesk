@@ -256,12 +256,19 @@ def portfolio(db: Session = Depends(get_db), who: Principal = Depends(require("p
     }
 
 
+BACKTEST_MAX_ROWS = 5000  # newest quoted submissions used; far above the ~200-risk demo book
+
+
 @app.get("/api/backtest")
 def pricing_backtest(seed: int = Query(7, ge=0, le=1_000_000), db: Session = Depends(get_db),
                      who: Principal = Depends(require("portfolio:read"))):
     """Back-test the quoted book against SYNTHETIC seeded losses. Read-only: reports, never reprices."""
     stmt = _scoped(select(models.Submission), models.Submission, who)
-    quoted = db.scalars(stmt.where(models.Submission.decision == Decision.QUOTE)).all()
+    rows = db.scalars(stmt.where(models.Submission.decision == Decision.QUOTE)
+                      .order_by(models.Submission.created_at.desc(), models.Submission.id.desc())
+                      .limit(BACKTEST_MAX_ROWS + 1)).all()
+    truncated = len(rows) > BACKTEST_MAX_ROWS
+    quoted = rows[:BACKTEST_MAX_ROWS]
     policies = [{"id": s.id, "premium": s.premium or 0.0, "tier": s.tier,
                  "business_class": s.business_class, "state": s.state} for s in quoted]
     world = load_world()
@@ -270,6 +277,7 @@ def pricing_backtest(seed: int = Query(7, ge=0, le=1_000_000), db: Session = Dep
         "label": world["label"],
         "world_version": world["version"],
         "seed": seed,
+        "truncated": truncated,
         "rule_versions": sorted({s.rule_version for s in quoted}),
         **backtest(policies, simulate_losses(policies, seed=seed, world=world)),
     }
