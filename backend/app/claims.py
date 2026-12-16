@@ -1,6 +1,6 @@
 """Deterministic claims triage: priority, routing and explainable flags.
 
-Rules are data (see rules/rating_v1.json, "claims" section) so compliance can
+Rules are data (see rules/<version>.json, "claims" section) so compliance can
 review thresholds without a code change. Every output carries reasons.
 """
 

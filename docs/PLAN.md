@@ -9,7 +9,7 @@ Written 2026-12-16 by the project lead. The project lead updates this file as wo
 - The folder was **not a git repository**, so there was nowhere to commit. Phase 0 fixes that.
 - The schema is created by `Base.metadata.create_all` at import time in `main.py` (roadmap item 1).
 - Auth is static API keys mapped to three roles in `auth.py` (roadmap item 2).
-- Only one rule file exists (`rating_v1.json`, version `2026.12.1`). The code always loads the current file. A decision stores its rule version, but once the file changes, older decisions can no longer be re-run. See decision D4.
+- Only one rule file exists (`rating_v1.json`, version `2026.12.1`). The code always loads the current file. A decision stores its rule version, but once the file changes, older decisions can no longer be re-run. See decision D4. (Fixed 2026-12-16: rule files are now `rules/<version>.json` with a `rules/CURRENT` pointer.)
 
 ## Phases
 
@@ -25,6 +25,10 @@ Each phase ends with tests passing, the frontend building, a commit on its own b
 - Tests: the migration runs on SQLite; CI runs it on Postgres 16; a check that the models and the migration head match (autogenerate gives no diff).
 - Docs: README "Run it" and "Layout" sections.
 - Done: migration `0001`, Docker startup migrates, tests build the schema via Alembic (28 tests), CI runs `alembic upgrade head` + `alembic check` on Postgres 16. Leftover: not run against a local Postgres (Docker daemon was off); CI covers it once a remote exists.
+
+### Phase 1b: rule-version archive (D4, approved) — DONE 2026-12-16
+- `rules/rating_v1.json` renamed byte-for-byte to `rules/2026.12.1.json`; `rules/CURRENT` names the active version; `load_rules(version)` loads by stored version and rejects unknown, malformed or mismatched versions.
+- Tests: a stored submission and a stored claim re-run under their stored version give identical results; an old decision stays reproducible after a hypothetical newer version ships (test data only). No rule numbers changed.
 
 ### Phase 2: OIDC sign-in and per-broker scoping (roadmap 2, **needs owner sign-off first**: auth scheme change)
 - Recommended for a demo: a local mock OIDC provider in `docker-compose.yml`, JWT validation in `auth.py` with roles and `broker_id` taken from token claims, and a `broker_id` column with filtering on every read path. Keep the demo API keys behind a flag so the README demo still works.
