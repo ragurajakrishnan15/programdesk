@@ -89,7 +89,7 @@ const SIGNAL = {
   above_book: ["bad", "above book"],
   below_book: ["warn", "below book"],
   in_line: ["good", "in line"],
-  low_credibility: ["", "low credibility"],
+  low_credibility: ["neutral", "low credibility"],
 };
 const DIMENSIONS = [
   ["by_tier", "Tier", (k) => `Tier ${k}`],
@@ -122,7 +122,11 @@ function Backtest() {
         <p className="muted">No quoted policies yet. Rate some risks or run the seed script.</p>
       ) : (
         DIMENSIONS.map(([key, title, label]) => (
-          <table key={key}>
+          <table key={key} className="backtest">
+            <colgroup>
+              <col style={{ width: "26%" }} /><col style={{ width: "13%" }} /><col style={{ width: "13%" }} />
+              <col style={{ width: "15%" }} /><col style={{ width: "13%" }} /><col style={{ width: "20%" }} />
+            </colgroup>
             <thead>
               <tr><th>{title}</th><th className="num">Policies</th><th className="num">Claims</th><th className="num">Loss ratio</th><th className="num">Relativity</th><th>Signal</th></tr>
             </thead>

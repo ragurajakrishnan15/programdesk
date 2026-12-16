@@ -103,11 +103,11 @@ Every route except health and rules requires `Authorization: Bearer <token>`, or
 
 ## Screenshots
 
-Portfolio view (seeded data):
+Portfolio view with the pricing back-test (seeded data, synthetic losses):
 
 ![Portfolio](docs/portfolio.png)
 
-Submissions with the audit trail for a declined risk:
+Submissions with the rating factors and audit trail for a quoted risk:
 
 ![Submissions](docs/submissions.png)
 
