@@ -58,3 +58,7 @@ class ResolutionIn(BaseModel):
         if self.decision == "decline" and self.premium is not None:
             raise ValueError("premium must be omitted when declining")
         return self
+
+
+class BindIn(BaseModel):
+    effective_date: date | None = None

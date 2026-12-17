@@ -1,0 +1,136 @@
+/* Public landing page. Same tokens and type as the workstation (see ../styles.css and docs/DESIGN.md). */
+.landing { --l-section: 80px; background: var(--paper); min-height: 100vh; }
+.landing main { max-width: none; padding: 0; outline: none; }
+.landing section[tabindex], .landing main[tabindex] { outline: none; }
+.landing section[tabindex]:focus-visible { outline: 2px solid var(--ledger); outline-offset: -2px; }
+.landing h1 { font-size: 40px; line-height: 1.15; letter-spacing: -0.015em; }
+.landing h2 { font-size: 28px; line-height: 1.25; }
+.landing h3 { font-size: 16px; }
+.landing a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; white-space: nowrap; }
+.landing a.btn.primary { color: #fff; }
+html { scroll-behavior: smooth; }
+
+.l-wrap { max-width: 1120px; margin: 0 auto; padding: 0 var(--s5); }
+
+/* ---------- header ---------- */
+.l-header { position: sticky; top: 0; z-index: 10; background: var(--surface); border-bottom: 1px solid var(--rule); }
+.l-header-in { display: flex; align-items: center; gap: var(--s6); min-height: 64px; }
+.l-wordmark { font-size: 19px; font-weight: 700; color: var(--ink); text-decoration: none; letter-spacing: -0.01em; }
+.l-nav { display: flex; gap: var(--s5); margin-right: auto; }
+.l-nav a, .l-footer nav a { color: var(--ink); font-size: 14px; font-weight: 500; text-decoration: none; padding: var(--s2) 0; }
+.l-nav a:hover, .l-footer nav a:hover { color: var(--ledger); text-decoration: underline; text-underline-offset: 4px; }
+.landing [id] { scroll-margin-top: 80px; }
+
+@media (max-width: 719px) {
+  .l-wrap { padding: 0 var(--s4); }
+  .l-header-in { flex-wrap: wrap; gap: 0 var(--s3); min-height: 0; padding-top: var(--s2); }
+  .l-wordmark { margin-right: auto; }
+  .l-open { order: 2; }
+  .l-nav { order: 3; flex-basis: 100%; gap: var(--s5); margin: 0; border-top: 1px solid var(--rule); margin-top: var(--s2); }
+  .landing [id] { scroll-margin-top: 104px; }
+}
+
+/* ---------- hero ---------- */
+.l-hero { padding: var(--s7) 0 var(--l-section); }
+.l-hero-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: var(--s7); align-items: start; }
+.l-hero-copy { padding-top: var(--s5); }
+.l-lead { font-size: 19px; line-height: 1.55; margin-top: var(--s5); max-width: 46ch; }
+.l-actions { display: flex; flex-wrap: wrap; gap: var(--s3); margin-top: var(--s6); }
+.l-cta { min-height: 44px; padding-left: var(--s5); padding-right: var(--s5); font-size: 16px; }
+.l-hero-fig { margin: 0; min-width: 0; }
+.l-hero-fig figcaption { margin-top: var(--s3); }
+
+.l-ws { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-panel); overflow: hidden; }
+.l-ws-head { padding: var(--s4) var(--s4) var(--s3); }
+.l-ws-name { font-weight: 600; font-size: 19px; margin-bottom: var(--s1); }
+.l-ws .worksheet li { grid-template-columns: 104px minmax(0, 1fr) auto; padding: var(--s3) var(--s4); }
+.l-ws .worksheet .ws-result { padding-top: var(--s4); padding-bottom: var(--s4); }
+.l-ws .worksheet li:last-child { border-bottom: 0; }
+
+/* The page's only autonomous motion: runs once, rows in order. */
+.l-ws .worksheet.animate li { animation: ws-in 240ms ease-out both; animation-delay: var(--d); }
+.l-ws .worksheet.animate .ws-result { animation-duration: 360ms; }
+@keyframes ws-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+@media (max-width: 899px) {
+  .landing { --l-section: 56px; }
+  .landing h1 { font-size: 28px; }
+  .landing h2 { font-size: 23px; }
+  .l-hero { padding-top: var(--s5); }
+  .l-hero-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
+  .l-hero-copy { padding-top: 0; }
+  .l-lead { font-size: 16px; margin-top: var(--s4); }
+  .l-actions { margin-top: var(--s5); }
+}
+@media (max-width: 480px) {
+  .l-ws .worksheet li { grid-template-columns: 76px minmax(0, 1fr) auto; column-gap: var(--s2); padding-left: var(--s3); padding-right: var(--s3); }
+  .l-actions .btn { flex: 1 1 100%; }
+}
+
+.l-ws .worksheet li.ws-result { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* ---------- sections ---------- */
+.l-section { padding: var(--l-section) 0; border-top: 1px solid var(--rule); }
+.l-section h2 { margin-bottom: var(--s6); }
+.l-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s2) var(--s5); margin-bottom: var(--s6); }
+.l-head h2 { margin: 0; }
+.l-section h3 { margin-bottom: var(--s2); }
+
+/* How a program runs: a numbered sequence on one hairline. */
+.l-steps { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.l-steps li { position: relative; border-top: 1px solid var(--rule); padding: var(--s5) var(--s5) 0 0; font-size: 14px; }
+.l-steps li::before { content: ""; position: absolute; left: 0; top: -5px; width: 9px; height: 9px; border-radius: 50%; background: var(--ledger); }
+.l-step-n { display: block; font-size: 14px; font-weight: 600; color: var(--ledger); margin-bottom: var(--s1); }
+@media (max-width: 1039px) {
+  .l-steps { grid-template-columns: minmax(0, 1fr); margin-left: 4px; border-left: 1px solid var(--rule); }
+  .l-steps li { border-top: 0; padding: 0 0 var(--s5) var(--s5); }
+  .l-steps li:last-child { padding-bottom: 0; }
+  .l-steps li::before { left: -5px; top: 6px; }
+  .l-steps p { max-width: 56ch; }
+}
+
+/* Appetite, live from the API. */
+.l-appetite { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: var(--s6); }
+.l-appetite > .skeleton { height: 16px; }
+.l-appetite[role="status"] { grid-template-columns: minmax(0, 1fr); gap: var(--s3); max-width: 480px; }
+.l-rows > * { display: flex; justify-content: space-between; gap: var(--s4); padding: var(--s2) 0; border-top: 1px solid var(--rule); font-size: 14px; }
+.l-rows > *:last-child { border-bottom: 1px solid var(--rule); }
+.l-rows dd { margin: 0; text-align: right; }
+.l-tags { display: flex; flex-wrap: wrap; gap: var(--s2); }
+@media (max-width: 899px) { .l-appetite { grid-template-columns: minmax(0, 1fr); gap: var(--s5); } }
+
+/* Who it is for: two columns divided by rules, not cards. */
+.l-who { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s7); }
+.l-who li { border-top: 1px solid var(--rule); padding: var(--s4) 0 var(--s6); }
+.l-who p { max-width: 44ch; }
+@media (max-width: 719px) { .l-who { grid-template-columns: minmax(0, 1fr); } .l-who li { padding-bottom: var(--s5); } }
+
+/* Screenshots. */
+.l-screens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s6) var(--s6); }
+.l-screens figure { margin: 0; min-width: 0; }
+.l-screens img { display: block; width: 100%; height: auto; aspect-ratio: 1366 / 860; background: var(--surface); border: 1px solid var(--rule); border-radius: var(--r-panel); }
+.l-screens figcaption { margin-top: var(--s3); }
+@media (max-width: 719px) { .l-screens { grid-template-columns: minmax(0, 1fr); gap: var(--s5); } }
+
+/* How it is built. */
+.l-built { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--s7); align-items: start; }
+.l-stack > div { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: var(--s4); padding: var(--s3) 0; border-top: 1px solid var(--rule); font-size: 14px; }
+.l-stack > div:last-child { border-bottom: 1px solid var(--rule); }
+.l-stack dt { color: var(--muted); }
+.l-stack dd { margin: 0; overflow-wrap: anywhere; }
+.l-principles { display: grid; gap: var(--s4); }
+.l-principles h3 { margin-bottom: var(--s1); }
+.l-links { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--rule); font-size: 14px; font-weight: 500; }
+@media (max-width: 899px) { .l-built { grid-template-columns: minmax(0, 1fr); gap: var(--s6); } }
+@media (max-width: 480px) { .l-stack > div { grid-template-columns: minmax(0, 1fr); gap: var(--s1); } }
+
+/* ---------- footer ---------- */
+.l-footer { border-top: 1px solid var(--rule); background: var(--surface); padding: var(--s6) 0; }
+.l-footer-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s6); margin-bottom: var(--s4); }
+.l-footer nav { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s5); }
+.l-footer p { max-width: 68ch; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .l-ws .worksheet.animate li { animation: none; }
+}

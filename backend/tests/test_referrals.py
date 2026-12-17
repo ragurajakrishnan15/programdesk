@@ -53,6 +53,17 @@ def test_open_queue_lists_only_referrals():
 
 def test_queue_is_oldest_first():
     first, second = make(LOSS_REFER), make(LOSS_REFER)
+    # Two quick API calls can share a timestamp, and equal timestamps fall back to id order.
+    # Pin the times so the test checks the ordering rule, not the clock's resolution.
+    from datetime import datetime, timedelta, timezone
+
+    from app import models
+    from app.db import SessionLocal
+    with SessionLocal() as db:
+        base = datetime(2026, 1, 1, tzinfo=timezone.utc)
+        db.get(models.Submission, second["id"]).created_at = base + timedelta(seconds=1)
+        db.get(models.Submission, first["id"]).created_at = base
+        db.commit()
     order = [r["id"] for r in client.get("/api/referrals", headers=UW).json()]
     assert order.index(first["id"]) < order.index(second["id"])
 
@@ -96,7 +107,7 @@ def test_original_rating_is_unchanged_after_resolution():
     after = client.get(f"/api/submissions/{sub['id']}", headers=UW).json()
     assert after["decision"] == "refer" and after["premium"] is None
     assert after["resolution"]["premium"] == 9000.0
-    skip = {"resolution", "created_at"}  # SQLite returns created_at without its UTC offset
+    skip = {"resolution", "created_at", "bindable"}  # bindable follows the resolution; SQLite returns created_at without its UTC offset
     assert {k: v for k, v in after.items() if k not in skip} == {k: v for k, v in sub.items() if k not in skip}
     assert sub["resolution"] is None
     listed = next(s for s in client.get("/api/submissions", headers=UW).json() if s["id"] == sub["id"])

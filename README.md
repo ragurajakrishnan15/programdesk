@@ -14,11 +14,110 @@ A small platform for running a specialty insurance program the way an MGA does. 
 - **Tested:** backend tests run on SQLite locally and Postgres 16 in CI, including a check that the migrations match the models. The frontend has Vitest component tests.
 - **Cloud-ready, not deployed:** Terraform for AWS (ECS Fargate, RDS, S3 + CloudFront) is written and validated in CI. It has not been applied, and the demo runs locally at no cost.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    B["Browser<br/>React + Vite"] -->|"REST + bearer JWT"| A["FastAPI API"]
+    O["OIDC provider"] -->|"issues JWTs"| B
+    A -->|"verifies signature via JWKS"| O
+    A -->|"SQLAlchemy"| P[("PostgreSQL 16")]
+    M["Alembic migrations"] -->|"apply the schema"| P
+    R["rules/&lt;version&gt;.json"] -->|"read by"| E["Pure rating and triage engines"]
+    A --> E
+```
+
+The five domain tables (all of them carry `broker_id`, which is how per-broker scoping works):
+
+```mermaid
+erDiagram
+    submissions ||--o| referral_resolutions : "resolved by"
+    submissions ||--o| policies : "bound into"
+    submissions ||--o{ claims : "optional link"
+    submissions ||--o{ audit_events : "entity_id"
+    claims ||--o{ audit_events : "entity_id"
+    submissions {
+        string id PK
+        string broker_id
+        string business_name
+        string state
+        string business_class
+        json payload
+        string decision
+        float premium
+        string tier
+        int risk_score
+        json result
+        string rule_version
+    }
+    referral_resolutions {
+        string id PK
+        string submission_id UK
+        string broker_id
+        string decision
+        float premium
+        string reason
+        string decided_by
+        string rule_version
+    }
+    policies {
+        string id PK
+        string policy_number UK
+        string submission_id UK
+        string broker_id
+        float premium
+        string premium_source
+        date effective_date
+        date expiration_date
+        string bound_by
+        string rule_version
+    }
+    claims {
+        string id PK
+        string submission_id
+        string broker_id
+        string loss_type
+        float reported_amount
+        string priority
+        string route
+        json payload
+        json result
+        string rule_version
+    }
+    audit_events {
+        int id PK
+        string entity_type
+        string entity_id
+        string broker_id
+        string action
+        string rule_version
+        json input
+        json output
+    }
+```
+
+`submission_id` links are plain columns, not database foreign keys.
+
+### See the data yourself
+
+With `docker compose up` running:
+
+```
+docker compose exec db psql -U programdesk -d programdesk -c "\dt"
+docker compose exec db psql -U programdesk -d programdesk -c "select business_name, decision, premium, rule_version from submissions order by created_at desc limit 5;"
+```
+
+The app shows the same thing in its **System** view (`#/system`): database engine and version, migration revision against head, live row counts per table, and the latest audit events, all limited to what the signed-in caller may see.
+
 ## What it does
 
 **Underwriting.** A broker-style submission (restaurant, fitness center, or power generation risk) is checked against appetite and footprint rules. Eligible risks are rated from a base exposure rate, then adjusted by named multiplicative factors: limit, state territory, loss history, business tenure, fire suppression, and monitored alarm. Every factor carries a reason string. The result is a quote, a referral to an underwriter, or a decline.
 
 **Referral queue.** A referred risk lands in a work queue (`GET /api/referrals`). An underwriter approves it with their own premium or declines it, always with a written reason (`POST /api/submissions/{id}/resolution`, underwriter role only). The decision is stored in its own table with the rule version and who decided, and written to the audit trail. The original rating is never edited, and where the engine had indicated a premium the API returns it next to the underwriter's.
+
+**Binding and policies.** An underwriter binds a quote, or a referral they approved, into a one-year policy (`POST /api/submissions/{id}/bind`, underwriter role only). The policy stores the premium and its source (`rated` or `underwriter`), the tier, the effective and expiration dates, who bound it and the rule version, and gets a number like `PD-2026-4F2A1C`. Start dates may be up to 30 days back or 90 days ahead. Binding writes an audit event on both the policy and the submission, and each submission now reports its policy and whether it is bindable. `GET /api/policies` searches by business name or policy number, and a policy's status (`pending`, `in_force`, `expired`) is derived from today's date.
+
+**Desk.** `GET /api/desk` is the underwriter's one-screen summary: open referrals, quotes waiting to be bound, policies and premium in force, open P1 claims, and the last 12 audit events as plain sentences. It is broker-scoped like everything else. `GET /api/rules/detail` returns the full rule sheet for any version, and `GET /api/submissions` accepts search filters with the filtered total in an `X-Total-Count` header.
 
 **Claims triage.** A reported claim gets a priority (P1 to P3) and a route (complex claims, SIU review, coverage review, or standard adjuster). Flags come from late reporting, amount over the policy limit (when linked to a quoted submission), and review language in the description. The triage is deterministic and returns the reasons for each decision.
 
@@ -101,10 +200,16 @@ CI applies the migrations to a Postgres 16 service container, runs `alembic chec
 
 | Method | Path | Purpose |
 | --- | --- | --- |
+| GET | `/api/system` | Database engine and version, migration revision vs head, row counts per table, latest audit events; broker-scoped |
 | GET | `/api/health` | Liveness and current rule version |
 | GET | `/api/rules` | Classes, limits, and footprint for the UI |
 | POST | `/api/submissions` | Rate a risk, store it, write audit event |
-| GET | `/api/submissions` | Recent submissions |
+| GET | `/api/submissions?q=&decision=&business_class=&state=&limit=&offset=` | Search submissions, newest first; `X-Total-Count` header holds the filtered total |
+| GET | `/api/rules/detail?version=` | Full rule sheet for a version, plus the list of versions and the current one |
+| POST | `/api/submissions/{id}/bind` | Underwriter binds a quote or approved referral into a policy; audit events on policy and submission |
+| GET | `/api/policies?q=&status=` | Policies, newest first, broker-scoped; `status` is pending, in_force or expired |
+| GET | `/api/policies/{id}` | One policy with its full submission |
+| GET | `/api/desk` | Desk summary: open work, policies in force, recent events |
 | GET | `/api/submissions/{id}` | One submission with factors and reasons |
 | POST | `/api/claims` | Triage a claim, optionally against a quoted submission's limit |
 | GET | `/api/claims` | Claims queue, sorted by priority |

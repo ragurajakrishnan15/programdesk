@@ -1,0 +1,50 @@
+{
+  "rule_version": "2026.12.1",
+  "input": {
+    "business_name": "Harbor Street Diner",
+    "state": "NJ",
+    "business_class": "restaurant",
+    "exposure": 2400000,
+    "limit": 2000000,
+    "loss_count_5y": 0,
+    "years_in_business": 12,
+    "fire_suppression": true,
+    "alarm_monitored": true
+  },
+  "base_premium": 10800.0,
+  "factors": [
+    {
+      "name": "limit",
+      "multiplier": 1.35,
+      "reason": "$2,000,000 limit"
+    },
+    {
+      "name": "territory",
+      "multiplier": 1.12,
+      "reason": "NJ territory"
+    },
+    {
+      "name": "loss_history",
+      "multiplier": 0.92,
+      "reason": "0 losses in 5 years"
+    },
+    {
+      "name": "tenure",
+      "multiplier": 0.95,
+      "reason": "Business age: 10+ years"
+    },
+    {
+      "name": "fire_suppression",
+      "multiplier": 0.93,
+      "reason": "Fire suppression system credit"
+    },
+    {
+      "name": "alarm",
+      "multiplier": 0.96,
+      "reason": "Monitored alarm credit"
+    }
+  ],
+  "composite": 1.1798,
+  "tier": "B",
+  "premium": 12741.84
+}

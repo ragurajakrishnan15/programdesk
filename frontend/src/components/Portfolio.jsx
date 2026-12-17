@@ -1,14 +1,9 @@
 import { useEffect, useState } from "react";
 import { getBacktest, getPortfolio } from "../api.js";
+import { ROUTE_LABEL, moneyWhole } from "../lib/format.js";
+import { Empty, ErrorNote, Loading, PageHead } from "../lib/ui.jsx";
 
-const money = (n) => n.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 const CLASS_LABEL = { restaurant: "Restaurant", fitness_center: "Fitness center", power_generation: "Power generation" };
-const ROUTE_LABEL = {
-  complex_claims: "Complex claims",
-  siu_review: "SIU review",
-  coverage_review: "Coverage review",
-  standard_adjuster: "Standard adjuster",
-};
 
 export default function Portfolio() {
   const [data, setData] = useState(null);
@@ -18,25 +13,27 @@ export default function Portfolio() {
     getPortfolio().then(setData).catch((e) => setError(e.message));
   }, []);
 
-  if (error) return <div className="error">{error}</div>;
-  if (!data) return <p className="muted">Loading portfolio...</p>;
+  if (error) return <><PageHead title="Portfolio" /><ErrorNote>{error}</ErrorNote></>;
+  if (!data) return <><PageHead title="Portfolio" /><Loading rows={5} label="Loading portfolio" /></>;
 
   const classRows = Object.entries(data.by_class);
   const maxPremium = Math.max(1, ...classRows.map(([, v]) => v.written_premium));
 
   return (
-    <div>
+    <>
+      <PageHead title="Portfolio" />
       <div className="kpis">
-        <Kpi label="Written premium" value={money(data.written_premium)} />
+        <Kpi label="Written premium" value={moneyWhole(data.written_premium)} />
         <Kpi label="Submissions" value={data.submissions} />
         <Kpi label="Quote rate" value={`${Math.round(data.quote_rate * 100)}%`} />
         <Kpi label="Claims" value={data.claims} />
         <Kpi label="Flagged claims" value={data.flagged_claims} />
       </div>
 
-      <section className="card">
-          <h2>By class</h2>
-          <table>
+      <section className="panel flush">
+        <div className="panel-head pad"><h2>By class</h2></div>
+        <div className="table-wrap">
+          <table className="table">
             <thead>
               <tr><th>Class</th><th className="num">Submissions</th><th className="num">Quoted</th><th className="num">Referred</th><th className="num">Declined</th><th>Written premium</th></tr>
             </thead>
@@ -50,29 +47,31 @@ export default function Portfolio() {
                   <td className="num">{v.declined}</td>
                   <td>
                     <div className="bar"><span style={{ width: `${(v.written_premium / maxPremium) * 100}%` }} /></div>
-                    <span className="small">{money(v.written_premium)}</span>
+                    <span className="small num-inline">{moneyWhole(v.written_premium)}</span>
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
       </section>
 
-      <div className="grid wide">
-        <section className="card">
+      <div className="split even">
+        <section className="panel">
           <h2>Risk tiers</h2>
           {Object.entries(data.by_tier).sort().map(([tier, n]) => (
             <div className="tier-row" key={tier}>
               <span>Tier {tier}</span>
-              <div className="bar"><span style={{ width: `${(n / data.submissions) * 100}%` }} /></div>
+              <div className="bar"><span style={{ width: `${(n / Math.max(1, data.submissions)) * 100}%` }} /></div>
               <span className="num">{n}</span>
             </div>
           ))}
-
-          <h3>Claims by route</h3>
-          {Object.keys(data.claims_by_route).length === 0 && <p className="muted">No claims yet.</p>}
+        </section>
+        <section className="panel">
+          <h2>Claims by route</h2>
+          {Object.keys(data.claims_by_route).length === 0 && <Empty title="No claims yet" />}
           {Object.entries(data.claims_by_route).map(([route, n]) => (
-            <div className="tier-row" key={route}>
+            <div className="tier-row routes" key={route}>
               <span>{ROUTE_LABEL[route] ?? route}</span>
               <span className="num">{n}</span>
             </div>
@@ -81,7 +80,7 @@ export default function Portfolio() {
       </div>
 
       <Backtest />
-    </div>
+    </>
   );
 }
 
@@ -106,43 +105,45 @@ function Backtest() {
     getBacktest().then(setData).catch((e) => setError(e.message));
   }, []);
 
-  if (error) return <div className="error">{error}</div>;
-  if (!data) return null;
+  if (error) return <ErrorNote>{error}</ErrorNote>;
+  if (!data) return <section className="panel"><Loading rows={3} label="Loading back-test" /></section>;
 
   return (
-    <section className="card">
+    <section className="panel">
       <h2>Pricing back-test</h2>
-      <p className="muted small">
+      <p className="muted small lede">
         {data.label} Seed {data.seed}, rules {data.rule_versions.join(", ") || "none"}. Book loss ratio{" "}
         {data.book.loss_ratio.toFixed(3)} on {data.book.policies} quoted policies and {data.book.claims} claims.
         Relativity is the segment loss ratio divided by the book loss ratio. If pricing is right, it sits near 1.00.
         This report never changes a rate.
       </p>
       {data.book.policies === 0 ? (
-        <p className="muted">No quoted policies yet. Rate some risks or run the seed script.</p>
+        <Empty title="No quoted policies yet">Rate some risks or run the seed script.</Empty>
       ) : (
         DIMENSIONS.map(([key, title, label]) => (
-          <table key={key} className="backtest">
-            <colgroup>
-              <col style={{ width: "26%" }} /><col style={{ width: "13%" }} /><col style={{ width: "13%" }} />
-              <col style={{ width: "15%" }} /><col style={{ width: "13%" }} /><col style={{ width: "20%" }} />
-            </colgroup>
-            <thead>
-              <tr><th>{title}</th><th className="num">Policies</th><th className="num">Claims</th><th className="num">Loss ratio</th><th className="num">Relativity</th><th>Signal</th></tr>
-            </thead>
-            <tbody>
-              {data[key].map((r) => (
-                <tr key={r.segment}>
-                  <td>{label(r.segment)}</td>
-                  <td className="num">{r.policies}</td>
-                  <td className="num">{r.claims}</td>
-                  <td className="num">{r.loss_ratio.toFixed(3)}</td>
-                  <td className="num">{r.relativity.toFixed(2)}</td>
-                  <td><span className={`pill ${SIGNAL[r.signal][0]}`}>{SIGNAL[r.signal][1]}</span></td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap" key={key}>
+            <table className="table backtest">
+              <colgroup>
+                <col style={{ width: "26%" }} /><col style={{ width: "13%" }} /><col style={{ width: "13%" }} />
+                <col style={{ width: "15%" }} /><col style={{ width: "13%" }} /><col style={{ width: "20%" }} />
+              </colgroup>
+              <thead>
+                <tr><th>{title}</th><th className="num">Policies</th><th className="num">Claims</th><th className="num">Loss ratio</th><th className="num">Relativity</th><th>Signal</th></tr>
+              </thead>
+              <tbody>
+                {data[key].map((r) => (
+                  <tr key={r.segment}>
+                    <td>{label(r.segment)}</td>
+                    <td className="num">{r.policies}</td>
+                    <td className="num">{r.claims}</td>
+                    <td className="num">{r.loss_ratio.toFixed(3)}</td>
+                    <td className="num">{r.relativity.toFixed(2)}</td>
+                    <td><span className={`pill ${SIGNAL[r.signal][0]}`}>{SIGNAL[r.signal][1]}</span></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         ))
       )}
     </section>
