@@ -4,7 +4,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select
 
 from app import models
-from app.db import SessionLocal
+from app.db import SessionLocal, engine
 from app.main import app
 from test_oidc import SUBMISSION, oidc  # noqa: F401  (oidc is a fixture)
 
@@ -18,8 +18,10 @@ def _counts(body):
 
 def test_system_shape_and_head_revision():
     body = client.get("/api/system", headers=KEY).json()
-    assert body["database"]["dialect"] == "sqlite"
-    assert body["database"]["version"].startswith("SQLite ")
+    # Tests run on SQLite locally and on Postgres 16 in CI: check against whichever is in use.
+    dialect = engine.dialect.name
+    assert body["database"]["dialect"] == dialect
+    assert body["database"]["version"].startswith({"sqlite": "SQLite ", "postgresql": "PostgreSQL "}[dialect])
     assert body["migration"]["up_to_date"] is True
     assert body["migration"]["revision"] == body["migration"]["head"]
     assert body["rule_version"]
