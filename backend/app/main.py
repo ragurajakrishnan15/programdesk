@@ -284,13 +284,13 @@ def rules_detail(version: str | None = None, who: Principal = Depends(require("s
                       key=lambda v: [int(n) for n in re.findall(r"\d+", v)], reverse=True)
     try:
         rules = load_rules(version)
+    except KeyError as exc:  # before LookupError, which is KeyError's parent
+        raise HTTPException(422, f"Rule file is invalid: {exc}") from None
     except LookupError:
         raise HTTPException(404, "Unknown rule version") from None
     except ValueError as exc:
         if str(exc).startswith("Invalid rule version"):
             raise HTTPException(422, "Invalid rule version") from None
-        raise HTTPException(422, f"Rule file is invalid: {exc}") from None
-    except KeyError as exc:
         raise HTTPException(422, f"Rule file is invalid: {exc}") from None
     return {"current": current_version(), "versions": versions, "version": rules["version"],
             "rules": rules}
