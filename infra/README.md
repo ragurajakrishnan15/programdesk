@@ -48,7 +48,15 @@ terraform plan -var "api_image_tag=$(git rev-parse HEAD)" -out plan.tfplan
 terraform apply plan.tfplan
 ```
 
-Read the plan before applying it. Then confirm the budget alarm's subscription email from AWS.
+Read the plan before applying it. Budget alerts go straight to `budget_email`; there is nothing to confirm.
+
+Terraform's AWS provider v5 can't read `aws login` credentials directly. Give it a profile that asks the CLI for fresh ones, which also keeps a long apply from expiring:
+
+```powershell
+aws configure set credential_process "aws configure export-credentials --profile default --format process" --profile programdesk
+aws configure set region us-east-1 --profile programdesk
+$env:AWS_PROFILE = "programdesk"   # each new PowerShell window
+```
 
 **4. GitHub deploy environment.**
 1. In the repository's **Settings → Environments**, create `aws-demo`.
