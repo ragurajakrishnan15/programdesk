@@ -3,8 +3,10 @@ const USD = { style: "currency", currency: "USD" };
 export const money = (n) => (n == null ? "n/a" : Number(n).toLocaleString("en-US", USD));
 export const moneyWhole = (n) =>
   n == null ? "n/a" : Number(n).toLocaleString("en-US", { ...USD, maximumFractionDigits: 0 });
+// minimumFractionDigits 0 is explicit: older ICU builds (Node 20, older browsers) otherwise keep
+// the currency's two-digit minimum and print "$1.0M" where newer ones print "$1M".
 export const compactMoney = (n) =>
-  Number(n).toLocaleString("en-US", { ...USD, notation: "compact", maximumFractionDigits: 1 });
+  Number(n).toLocaleString("en-US", { ...USD, notation: "compact", minimumFractionDigits: 0, maximumFractionDigits: 1 });
 
 export const words = (s) => String(s ?? "").replace(/_/g, " ");
 export const sentence = (s) => {
