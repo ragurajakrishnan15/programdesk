@@ -174,6 +174,14 @@ code, .mono { font-family: var(--mono); font-size: 0.875em; }
 .side-seal-k { color: var(--on-navy); font-weight: 500; font-size: 13px; }
 .side-seal-note { line-height: 1.4; }
 
+.nav-current, .nav-toggle { display: none; }
+.nav-toggle {
+  align-items: center; gap: var(--s2); min-height: 40px; padding: 0 var(--s3);
+  font: inherit; font-size: 14px; font-weight: 500; color: var(--on-navy); cursor: pointer;
+  background: var(--navy-2); border: 1px solid var(--navy-line); border-radius: var(--r-control);
+}
+.nav-toggle .badge { margin-left: 0; }
+.nav-toggle:focus-visible { outline-color: var(--brass); }
 .column { min-width: 0; }
 .topbar {
   display: flex; align-items: center; gap: var(--s3);
@@ -202,18 +210,20 @@ main { max-width: 1320px; padding: var(--s6); outline: none; }
 
 @media (max-width: 900px) {
   .app { grid-template-columns: minmax(0, 1fr); background: var(--paper); }
-  .sidebar { position: static; align-self: auto; height: auto; background: var(--navy); flex-direction: row; align-items: center; gap: var(--s3); padding: var(--s2) var(--s4); border-right: 0; overflow: visible; }
-  .sidebar nav { display: flex; gap: var(--s1); overflow-x: auto; min-width: 0; scrollbar-width: none; }
-  .nav-group + .nav-group { margin-top: 0; padding-left: var(--s1); border-left: 1px solid var(--navy-line); }
-  .nav-group:last-of-type { margin-bottom: 0; }
-  .nav-label, .side-seal { display: none; }
-  .sidebar nav ul { display: flex; gap: var(--s1); }
-  .sidebar nav a { white-space: nowrap; }
-  .sidebar nav a .icon { display: none; }
-  .sidebar nav a[aria-current="page"] { box-shadow: inset 0 -3px 0 var(--brass); }
+  /* Phones and small tablets: a compact bar (mark, current page, Menu); the page list opens below it. */
+  .sidebar { position: sticky; top: 0; z-index: 20; align-self: auto; height: auto; max-height: none; background: var(--navy); flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--s3); padding: var(--s2) var(--s4); border-right: 0; overflow: visible; }
   .sidebar .wordmark { margin: 0; padding: 0; flex: none; font-size: 0; gap: 0; }
-  .sidebar .wordmark .mark { width: 22px; height: 22px; }
-  .topbar { padding: var(--s2) var(--s4); gap: var(--s2); }
+  .sidebar .wordmark .mark { width: 26px; height: 26px; }
+  .nav-current { display: block; flex: 1; min-width: 0; color: var(--on-navy); font-weight: 600; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .nav-toggle { display: inline-flex; }
+  .sidebar nav { display: none; flex-basis: 100%; max-height: calc(100dvh - 64px); overflow-y: auto; padding: var(--s2) 0 var(--s3); border-top: 1px solid var(--navy-line); }
+  .sidebar.open nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--s3) var(--s4); }
+  .nav-group + .nav-group { margin-top: 0; }
+  .nav-group:last-of-type { margin-bottom: 0; }
+  .side-seal { display: none; }
+  .sidebar nav a { min-height: 44px; }
+  .sidebar nav a[aria-current="page"] { box-shadow: inset 3px 0 0 var(--signal); }
+  .topbar { position: static; padding: var(--s2) var(--s4); gap: var(--s2); }
   .search-btn { width: auto; flex: 1; }
   .search-more, .who-k, .who-mono { display: none; }
   .who-text strong { font-size: 13px; font-weight: 600; }
@@ -569,8 +579,28 @@ pre { margin: var(--s1) 0 0; padding: var(--s3); background: var(--paper-2); bor
   .table.stack .c-chip { grid-column: 2; grid-row: 1; justify-self: end; }
   .table.stack .c-num { grid-column: 2; grid-row: 2; justify-self: end; }
   .filters input { flex-basis: 100%; }
+  .filters select { flex: 1 1 calc(50% - var(--s2)); min-width: 0; }
 }
 @media (max-width: 639px) { .table.stack.claims .c-main { grid-row: 1; } }
+
+.cards-caption { display: none; }
+/* Narrow screens: wide data tables become labelled cards. The first cell is the row's title;
+   every other cell shows its column name (data-label) beside the value. */
+@media (max-width: 639px) {
+  .table.cards { table-layout: auto; }
+  .table.cards colgroup, .table.cards thead { display: none; }
+  .table.cards, .table.cards tbody { display: block; }
+  .table.cards tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s1) var(--s4); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--rule-soft); }
+  .table.cards tbody tr:last-child { border-bottom: 0; }
+  .table.cards td, .rule-section .table.cards td { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); min-width: 0; padding: 0; border: 0; text-align: right; }
+  .table.cards td::before { content: attr(data-label); color: var(--muted); font-size: 12px; text-align: left; }
+  .table.cards td:first-child { grid-column: 1 / -1; display: block; text-align: left; font-weight: 600; margin-bottom: 2px; }
+  .table.cards td:first-child::before { content: none; }
+  .table.cards td.span { grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  .table.cards td.span .bar { margin: 0; }
+  .table.cards.one tr { grid-template-columns: minmax(0, 1fr); }
+  .table.cards .cards-caption { display: block; text-align: left; padding: var(--s2) var(--s4); font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); background: var(--paper-2); border-bottom: 1px solid var(--rule); }
+}
 
 .claims-split { grid-template-columns: minmax(0, 1fr); }
 .claims-split > section { order: -1; }
@@ -589,6 +619,14 @@ pre { margin: var(--s1) 0 0; padding: var(--s3); background: var(--paper-2); bor
 .sys-facts dt { font-size: 13px; color: var(--muted); }
 .sys-facts dd { margin: 0; font-weight: 600; }
 .sys-note { padding: var(--s3) var(--s5); border-top: 1px solid var(--rule); }
+@media (max-width: 639px) {
+  .sys-path { flex-direction: column; align-items: stretch; gap: var(--s2); }
+  .sys-arrow { align-self: center; transform: rotate(90deg); line-height: 1; }
+  .sys-node { min-width: 0; }
+  .sys-side { max-width: none; }
+  .sys-facts { gap: var(--s3) var(--s5); padding: var(--s3) var(--s4); }
+  .sys-note { padding: var(--s3) var(--s4); }
+}
 
 /* ---------- keyboard: cursor, palette, shortcut sheet ---------- */
 kbd {

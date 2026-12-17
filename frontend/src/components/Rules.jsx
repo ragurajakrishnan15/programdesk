@@ -96,11 +96,11 @@ function Section({ title, note, children }) {
 function Table({ head, rows, num }) {
   return (
     <div className="table-wrap">
-      <table className="table">
+      <table className={`table${head.length > 2 ? " cards one" : ""}`}>
         <thead><tr>{head.map((h, i) => <th key={h} className={num.includes(i) ? "num" : ""}>{h}</th>)}</tr></thead>
         <tbody>
           {rows.map((row, i) => (
-            <tr key={i}>{row.map((c, j) => <td key={j} className={num.includes(j) ? "num" : ""}>{c}</td>)}</tr>
+            <tr key={i}>{row.map((c, j) => <td key={j} className={num.includes(j) ? "num" : ""} data-label={head[j]}>{c}</td>)}</tr>
           ))}
         </tbody>
       </table>

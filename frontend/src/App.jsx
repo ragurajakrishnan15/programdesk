@@ -62,6 +62,8 @@ export default function App() {
   const route = useRoute();
   const [rules, setRules] = useState(null);
   const [openReferrals, setOpenReferrals] = useState(null);
+  // Phones show the page list behind a Menu button instead of a sideways-scrolling strip.
+  const [menuOpen, setMenuOpen] = useState(false);
   const main = useRef(null);
 
   const signIn = (value) => {
@@ -96,16 +98,23 @@ export default function App() {
   useEffect(() => {
     if (!key) return;
     main.current?.focus({ preventScroll: true });
-    // In the compact top menu, keep the current page's link in view.
-    document.querySelector('.sidebar [aria-current="page"]')?.scrollIntoView?.({ block: "nearest", inline: "center" });
+    setMenuOpen(false);
   }, [route.view, key]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKey = (e) => { if (e.key === "Escape") setMenuOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuOpen]);
 
   // The landing page is public: signed-out visitors start there, signed-in users can still read it.
   if (route.view === "home") return <Suspense fallback={null}><Landing signedIn={Boolean(key)} /></Suspense>;
   if (!key) return <SignIn onSignIn={signIn} />;
 
   const who = identityOf(key);
-  const { View } = VIEWS.find((v) => v.id === route.view) ?? VIEWS[0];
+  const current = VIEWS.find((v) => v.id === route.view) ?? VIEWS[0];
+  const { View } = current;
 
   return (
     <ToastProvider>
@@ -113,9 +122,15 @@ export default function App() {
         <RulesContext.Provider value={rules}>
           <div className="app">
             <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to content</a>
-            <aside className="sidebar">
+            <aside className={`sidebar${menuOpen ? " open" : ""}`}>
               <a className="wordmark" href="#/desk"><Mark />ProgramDesk</a>
-              <nav aria-label="Main">
+              <span className="nav-current" aria-hidden="true">{current.label}</span>
+              <button type="button" className="nav-toggle" aria-expanded={menuOpen} aria-controls="main-nav" onClick={() => setMenuOpen((o) => !o)}>
+                <Icon name={menuOpen ? "close" : "menu"} />
+                <span>Menu</span>
+                {!menuOpen && openReferrals > 0 && <span className="badge" aria-label={`${openReferrals} open referrals`}>{openReferrals}</span>}
+              </button>
+              <nav aria-label="Main" id="main-nav">
                 {GROUPS.map((g) => (
                   <div className="nav-group" key={g}>
                     <p className="nav-label">{g}</p>

@@ -88,16 +88,16 @@ function Writes({ events }) {
         <p className="muted sys-note">Nothing has been written yet.</p>
       ) : (
         <div className="table-wrap">
-          <table className="table">
+          <table className="table cards">
             <thead><tr><th className="num">Id</th><th>When</th><th>Record</th><th>Action</th><th>Rule version</th></tr></thead>
             <tbody>
               {events.map((e) => (
                 <tr key={e.id}>
-                  <td className="num">{e.id}</td>
-                  <td>{fmtDateTime(e.created_at)}</td>
-                  <td>{e.entity_type}</td>
-                  <td>{actionLabel(e.action)}</td>
-                  <td className="num-inline">{e.rule_version}</td>
+                  <td className="num" data-label="Id">{e.id}</td>
+                  <td data-label="When">{fmtDateTime(e.created_at)}</td>
+                  <td data-label="Record">{e.entity_type}</td>
+                  <td data-label="Action">{actionLabel(e.action)}</td>
+                  <td className="num-inline" data-label="Rule version">{e.rule_version}</td>
                 </tr>
               ))}
             </tbody>
