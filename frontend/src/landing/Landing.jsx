@@ -12,6 +12,9 @@ import "./landing.css";
 // produced by the rating engine and re-checked by backend tests (test_landing_example, test_landing_samples).
 
 
+// On phones the appetite list shows this many rows before "Show all", instead of a scroll box inside the page.
+const PHONE_ROWS = 6;
+
 const NAV = [
   ["value", "Why it works"],
   ["brokers", "Brokers"],
@@ -433,7 +436,7 @@ function Pipeline() {
           <tbody>
             {samples.pipeline.map((r) => (
               <tr key={r.input.business_name}>
-                <td>{r.input.business_name}<span className="l-why">{r.decision === "quote" ? `Tier ${r.tier}, composite ${r.composite}` : r.reasons[0]}</span></td>
+                <td>{r.input.business_name}<span className="l-meta">{sentence(r.input.business_class)}, {r.input.state}</span><span className="l-why">{r.decision === "quote" ? `Tier ${r.tier}, composite ${r.composite}` : r.reasons[0]}</span></td>
                 <td>{sentence(r.input.business_class)}</td>
                 <td>{r.input.state}</td>
                 <td><span className={`l-tag ${DECISION[r.decision][1]}`}>{DECISION[r.decision][0]}</span></td>
@@ -531,6 +534,7 @@ function PremiumChart() {
 function Appetite({ openHref }) {
   const [state, setState] = useState({ status: "loading" });
   const [q, setQ] = useState("");
+  const [showAll, setShowAll] = useState(false);
   useEffect(() => {
     let live = true;
     getRules()
@@ -569,7 +573,7 @@ function Appetite({ openHref }) {
                 <div className="l-search">
                   <Icon name="search" size={18} />
                   <label className="sr-only" htmlFor="l-q">Search the appetite</label>
-                  <input id="l-q" type="search" placeholder="Try “restaurant NJ” or “fitness”" value={q} onChange={(e) => setQ(e.target.value)} />
+                  <input id="l-q" type="search" placeholder="Try “restaurant NJ”" value={q} onChange={(e) => setQ(e.target.value)} />
                 </div>
                 <div className="l-chips" role="group" aria-label="Quick filters">
                   {chips.map((c) => <button key={c} type="button" onClick={() => setQ(c)}>{c}</button>)}
@@ -578,7 +582,7 @@ function Appetite({ openHref }) {
               </>
             )}
           </div>
-          <div className="l-results" aria-live="polite">
+          <div className={`l-results${showAll ? " all" : ""}`} aria-live="polite">
             {state.status === "loading" && (
               <div role="status" aria-label="Loading the live appetite" className="l-loading">
                 <span className="skeleton" /><span className="skeleton" /><span className="skeleton" />
@@ -593,6 +597,9 @@ function Appetite({ openHref }) {
                   </li>
                 ))}
               </ul>
+            )}
+            {d && hits.length > PHONE_ROWS && !showAll && (
+              <button type="button" className="l-more" onClick={() => setShowAll(true)}>Show all {hits.length} results</button>
             )}
             {d && hits.length === 0 && (
               <p className="l-empty">

@@ -33,7 +33,7 @@ export default function Portfolio() {
       <section className="panel flush">
         <div className="panel-head pad"><h2>By class</h2></div>
         <div className="table-wrap">
-          <table className="table">
+          <table className="table cards">
             <thead>
               <tr><th>Class</th><th className="num">Submissions</th><th className="num">Quoted</th><th className="num">Referred</th><th className="num">Declined</th><th>Written premium</th></tr>
             </thead>
@@ -41,11 +41,11 @@ export default function Portfolio() {
               {classRows.map(([cls, v]) => (
                 <tr key={cls}>
                   <td>{CLASS_LABEL[cls] ?? cls}</td>
-                  <td className="num">{v.submissions}</td>
-                  <td className="num">{v.quoted}</td>
-                  <td className="num">{v.referred}</td>
-                  <td className="num">{v.declined}</td>
-                  <td>
+                  <td className="num" data-label="Submissions">{v.submissions}</td>
+                  <td className="num" data-label="Quoted">{v.quoted}</td>
+                  <td className="num" data-label="Referred">{v.referred}</td>
+                  <td className="num" data-label="Declined">{v.declined}</td>
+                  <td className="span" data-label="Written premium">
                     <div className="bar"><span style={{ width: `${(v.written_premium / maxPremium) * 100}%` }} /></div>
                     <span className="small num-inline">{moneyWhole(v.written_premium)}</span>
                   </td>
@@ -122,7 +122,8 @@ function Backtest() {
       ) : (
         DIMENSIONS.map(([key, title, label]) => (
           <div className="table-wrap" key={key}>
-            <table className="table backtest">
+            <table className="table backtest cards">
+              <caption className="cards-caption">By {title.toLowerCase()}</caption>
               <colgroup>
                 <col style={{ width: "26%" }} /><col style={{ width: "13%" }} /><col style={{ width: "13%" }} />
                 <col style={{ width: "15%" }} /><col style={{ width: "13%" }} /><col style={{ width: "20%" }} />
@@ -134,11 +135,11 @@ function Backtest() {
                 {data[key].map((r) => (
                   <tr key={r.segment}>
                     <td>{label(r.segment)}</td>
-                    <td className="num">{r.policies}</td>
-                    <td className="num">{r.claims}</td>
-                    <td className="num">{r.loss_ratio.toFixed(3)}</td>
-                    <td className="num">{r.relativity.toFixed(2)}</td>
-                    <td><span className={`pill ${SIGNAL[r.signal][0]}`}>{SIGNAL[r.signal][1]}</span></td>
+                    <td className="num" data-label="Policies">{r.policies}</td>
+                    <td className="num" data-label="Claims">{r.claims}</td>
+                    <td className="num" data-label="Loss ratio">{r.loss_ratio.toFixed(3)}</td>
+                    <td className="num" data-label="Relativity">{r.relativity.toFixed(2)}</td>
+                    <td data-label="Signal"><span className={`pill ${SIGNAL[r.signal][0]}`}>{SIGNAL[r.signal][1]}</span></td>
                   </tr>
                 ))}
               </tbody>
