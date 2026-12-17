@@ -67,7 +67,7 @@ def main() -> None:
         "grid": grid,
         "pipeline": [{"input": sub, **summary(rate(sub, rules))} for sub in PIPELINE],
     }
-    OUT.write_text(json.dumps(data, separators=(",", ":")) + "\n")
+    OUT.write_text(json.dumps(data, separators=(",", ":")) + "\n", newline="\n")
     print(f"wrote {OUT.relative_to(ROOT)}: {len(grid)} grid ratings, {len(PIPELINE)} pipeline risks")
 
 
