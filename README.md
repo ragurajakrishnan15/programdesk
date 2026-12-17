@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/ragurajakrishnan15/programdesk/actions/workflows/ci.yml/badge.svg)](https://github.com/ragurajakrishnan15/programdesk/actions/workflows/ci.yml)
 
+**Live demo: [programdesk.vercel.app](https://programdesk.vercel.app)**. Open the workstation and pick a demo identity: one click, no password. All data is fictional and may be reset. The demo runs for a limited time; everything also runs locally (see [Run it](#run-it)).
+
 A small platform for running a specialty insurance program the way an MGA does. Brokers submit businesses (restaurants, fitness centers, power producers). The system rates them with explainable rules, quotes, refers or declines them, and puts referrals in an underwriter queue. It also triages claims and keeps an audit trail on every decision.
 
 ![ProgramDesk demo: rate a risk, bind it, try a what-if in the pricing lab, resolve a referral, see the data](docs/demo.gif)
@@ -15,7 +17,7 @@ A small platform for running a specialty insurance program the way an MGA does. 
 - **Pricing lab:** a "What if" mode on any rated worksheet re-rates live under the stored rule version, draws a premium bridge from base to final and ranks what moves the price most. Nothing is saved.
 - **Command palette (Ctrl/Cmd K):** one search box for views, actions, submissions and policies, built to the WAI-ARIA combobox pattern.
 - **Keyboard triage:** j/k, Enter and Escape in the lists, `a`/`d` in referrals, `?` for the shortcut sheet. Light motion only, off with reduced motion.
-- **Cloud-ready, not deployed:** Terraform for AWS (ECS Fargate, RDS, S3 + CloudFront) is written and validated in CI. It has not been applied, and the demo runs locally at no cost.
+- **Deployed:** the site is on Vercel. Vercel forwards `/api` to AWS, where the API runs on ECS Fargate behind CloudFront and an ALB, with RDS Postgres 16. All of it is Terraform. Deploys run from a GitHub Actions workflow that uses OIDC, so no AWS keys are stored, and each deploy needs approval.
 
 ## Architecture
 
@@ -187,7 +189,15 @@ If you have a database created by an older version of ProgramDesk (before migrat
 
 ## Deploy (AWS)
 
-`infra/terraform/` describes the AWS target: the API on ECS Fargate with RDS Postgres 16, and the frontend on S3 behind CloudFront, which also routes `/api/*` to the API. CI validates it with no credentials. Applying it creates billable resources and is the owner's step. See `infra/README.md`.
+The live demo runs on two hosts:
+- **Website:** Vercel, which forwards `/api/*` to AWS, so the browser sees one origin.
+- **API on AWS** (`infra/terraform/`): ECS Fargate behind an ALB, which only accepts CloudFront's secret origin header. CloudFront in front of it supplies HTTPS. The database is RDS Postgres 16, with its password held in Secrets Manager.
+
+There is also a $40 budget alarm.
+
+`.github/workflows/deploy.yml` deploys by hand only, after approval. It signs in through GitHub OIDC, pushes the image, rolls the service and runs a smoke test, and it can seed or reset the demo data. CI runs `terraform fmt` and `terraform validate` with no credentials.
+
+`infra/README.md` covers go-live, operations and teardown.
 
 ## Tests
 
@@ -263,7 +273,7 @@ Pricing lab: the limit raised from $1M to $5M on a quoted risk, re-rated under i
     .github/workflows/ci.yml
     docker-compose.yml   Postgres 16 + mock OIDC provider + API
     backend/Dockerfile.prod   production API image (non-root, no tests)
-    infra/terraform/     AWS: ECS Fargate, RDS Postgres 16, S3 + CloudFront (validate only; owner applies)
+    infra/terraform/     AWS: ECS Fargate, RDS Postgres 16, CloudFront, deploy role, budget (owner applies)
 
 ## Design choices
 
