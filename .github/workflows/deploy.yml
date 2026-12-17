@@ -1,0 +1,103 @@
+name: Deploy API to AWS
+
+# Runs only when started by hand, in the "aws-demo" environment, which the owner
+# protects with a required reviewer. AWS access comes from GitHub's OIDC provider
+# (infra/terraform/deploy.tf), so no AWS keys are stored in GitHub. The website is
+# deployed by Vercel on push; this workflow covers the API and the demo data.
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: What to do
+        type: choice
+        default: deploy
+        options:
+          - deploy
+          - deploy and seed demo data   # first deploy only: the database is empty
+          - reset demo data             # wipes the demo database, then reseeds it
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: deploy-aws-demo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: aws-demo
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      ECS_CLUSTER: ${{ vars.ECS_CLUSTER }}
+      ECS_SERVICE: ${{ vars.ECS_SERVICE }}
+      ECS_TASK_FAMILY: ${{ vars.ECS_TASK_FAMILY }}
+      API_URL: ${{ vars.API_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Log in to ECR
+        if: inputs.task != 'reset demo data'
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push the API image (tagged with the commit)
+        if: inputs.task != 'reset demo data'
+        env:
+          IMAGE: ${{ vars.ECR_REPOSITORY_URL }}:${{ github.sha }}
+        run: |
+          docker build -f backend/Dockerfile.prod -t "$IMAGE" backend
+          docker push "$IMAGE"
+          echo "IMAGE=$IMAGE" >> "$GITHUB_ENV"
+
+      - name: Register a task definition revision with the new image
+        if: inputs.task != 'reset demo data'
+        run: |
+          # The latest revision carries Terraform's settings; only the image changes.
+          aws ecs describe-task-definition --task-definition "$ECS_TASK_FAMILY" --query taskDefinition > td.json
+          jq --arg img "$IMAGE" '.containerDefinitions[0].image = $img
+            | del(.taskDefinitionArn, .revision, .status, .requiresAttributes, .compatibilities, .registeredAt, .registeredBy)' td.json > td-new.json
+          arn=$(aws ecs register-task-definition --cli-input-json file://td-new.json --query taskDefinition.taskDefinitionArn --output text)
+          echo "Registered $arn"
+          echo "TASK_DEF_ARN=$arn" >> "$GITHUB_ENV"
+
+      - name: Roll the service and wait until it is stable
+        if: inputs.task != 'reset demo data'
+        run: |
+          # Each new task runs "alembic upgrade head" before it serves (Dockerfile.prod).
+          aws ecs update-service --cluster "$ECS_CLUSTER" --service "$ECS_SERVICE" --task-definition "$TASK_DEF_ARN" > /dev/null
+          aws ecs wait services-stable --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE"
+
+      - name: Reset the database (drop to base, migrate to head)
+        if: inputs.task == 'reset demo data'
+        run: |
+          net=$(aws ecs describe-services --cluster "$ECS_CLUSTER" --services "$ECS_SERVICE" \
+            --query 'services[0].networkConfiguration' --output json)
+          task=$(aws ecs run-task --cluster "$ECS_CLUSTER" --task-definition "$ECS_TASK_FAMILY" --launch-type FARGATE \
+            --network-configuration "$net" \
+            --overrides '{"containerOverrides":[{"name":"api","command":["sh","-c","alembic downgrade base && alembic upgrade head"]}]}' \
+            --query 'tasks[0].taskArn' --output text)
+          echo "Reset task: $task"
+          aws ecs wait tasks-stopped --cluster "$ECS_CLUSTER" --tasks "$task"
+          code=$(aws ecs describe-tasks --cluster "$ECS_CLUSTER" --tasks "$task" --query 'tasks[0].containers[0].exitCode' --output text)
+          echo "Exit code: $code"
+          test "$code" = "0"
+
+      - name: Smoke test through CloudFront
+        run: |
+          curl -fsS --retry 5 --retry-delay 5 --retry-all-errors "$API_URL/api/health"
+          curl -fsS "$API_URL/api/rules" | jq -r '"Serving rule version " + .version'
+
+      - uses: actions/setup-python@v5
+        if: inputs.task != 'deploy'
+        with:
+          python-version: "3.12"
+
+      - name: Seed the demo book (uses the demo keys, so they must be on)
+        if: inputs.task != 'deploy'
+        run: python scripts/seed_demo.py --base "$API_URL"

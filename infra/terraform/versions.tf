@@ -6,10 +6,15 @@ terraform {
       source  = "hashicorp/aws"
       version = "~> 5.80"
     }
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.6"
+    }
   }
 
-  # State stays local until the owner chooses a remote backend (for example S3).
-  # Nothing here is applied by the project lead; see infra/README.md.
+  # State stays local: one person applies this for a short demo. It holds the
+  # origin-verify secret, so keep terraform.tfstate out of git (.gitignore does).
+  # Nothing here is applied by the project lead; the owner applies it (infra/README.md).
 }
 
 provider "aws" {
