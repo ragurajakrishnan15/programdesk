@@ -4,7 +4,7 @@
 
 A small platform for running a specialty insurance program the way an MGA does. Brokers submit businesses (restaurants, fitness centers, power producers). The system rates them with explainable rules, quotes, refers or declines them, and puts referrals in an underwriter queue. It also triages claims and keeps an audit trail on every decision.
 
-![ProgramDesk demo: rate a risk, resolve a referral, review the portfolio](docs/demo.gif)
+![ProgramDesk demo: rate a risk, bind it, try a what-if in the pricing lab, resolve a referral, see the data](docs/demo.gif)
 
 **At a glance**
 
@@ -235,6 +235,10 @@ Portfolio view with the pricing back-test (seeded data, synthetic losses):
 Submissions with the rating factors and audit trail for a quoted risk:
 
 ![Submissions](docs/submissions.png)
+
+Pricing lab: the limit raised from $1M to $5M on a quoted risk, re-rated under its stored rule version without saving anything:
+
+![Pricing lab](docs/pricing-lab.png)
 
 ## Layout
 
