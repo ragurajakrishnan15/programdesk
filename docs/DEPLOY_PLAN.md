@@ -1,87 +1,131 @@
-# Deployment plan
+# Deployment plan: Vercel + AWS free credits, 1 to 2 months
 
-Written 2026-12-17. This is a plan, not a change: nothing here has been applied, and no cloud account has been touched.
+Updated 2026-12-17. **Status: proposed, waiting for the owner's approval.** Nothing has been built, applied or signed up for.
 
-**Standing owner decision (2026-12-16):** the demo runs locally and no money is spent; the AWS Terraform stays in the repo as a reference and is never applied; no free-tier hosting. Phase 1 below fits that decision. Phases 2 and 3 only happen if the owner changes it.
+This plan reverses the 2026-12-16 decision ("local only, no AWS, no free-tier hosting"). The owner has asked for a short, free public demo, so this plan is written for that. The decision itself is recorded only once the owner approves.
 
-## Where things stand
+## Summary
 
-| Piece | State |
+| | |
 | --- | --- |
-| Local stack | `docker compose up` runs Postgres 16, the API (migrates on start) and a mock OIDC sign-in server. The frontend runs separately with `npm run dev`. |
-| CI | GitHub Actions: backend tests on Postgres 16 with `alembic check`, frontend tests and build, the production API image build, and `terraform validate`. No deploy step. |
-| AWS code | `infra/terraform/`: ECS Fargate behind an ALB, ECR, RDS Postgres 16 (password in Secrets Manager), S3 + CloudFront with `/api/*` routed to the ALB. Validated, never applied. See `infra/README.md`. |
+| Goal | A public ProgramDesk demo that hiring engineers can open from a link, for 1 to 2 months, then torn down |
+| Website | **Vercel**, free Hobby plan, at `https://programdesk.vercel.app` (or the closest free name) |
+| API, database, sign-in | **AWS us-east-1**, on a new account's free plan credits |
+| Out-of-pocket cost | **$0** (see the cost section) |
+| Build effort before go-live | about 2 days of my work, plus about 1 hour of the owner's setup |
 
-**Gaps before any public deploy**
-1. **No way to sign in on AWS.** `oidc_issuer` is empty and demo keys are off by default, which is correct for a public site, but it leaves no identity provider at all. The mock OIDC server is a local-only tool and must not be exposed.
-2. **No deploy pipeline.** Image push, migration rollout and the frontend upload are manual commands.
-3. **Demo data.** `seed_demo.py` seeds through the API with a demo key, which is off in AWS.
-4. **Hardening items** already listed in `infra/README.md`: HTTP between CloudFront and the ALB, `--forwarded-allow-ips='*'`, local Terraform state.
-5. **No cost guardrail**, such as a budget alarm.
+## Architecture
 
-## Phase 1: a one-command local release (no cost, fits the current decision)
+```
+Browser ──HTTPS──▶ Vercel (programdesk.vercel.app)
+                    ├─ /            the React site (static build of frontend/)
+                    └─ /api/*  ──rewrite, HTTPS──▶ CloudFront (AWS)
+                                                     └─▶ ALB ──▶ ECS Fargate: FastAPI API
+                                                                     └─▶ RDS Postgres 16 (private)
+```
 
-Goal: a reviewer clones the repo, runs one command, and gets the full demo on one port.
+- **One address for the browser.** Vercel forwards `/api/*` to AWS, so the site and the API share an origin. There are no CORS changes, and the frontend keeps calling `/api` exactly as it does locally.
+- **CloudFront stays in front of the API.** It provides the HTTPS endpoint for Vercel to call, using its free default certificate, so no domain or ACM certificate is needed. The load balancer accepts traffic only from CloudFront. A secret header that the ALB checks closes the gap of other CloudFront distributions.
+- **The S3 website bucket in the current Terraform is turned off**, because Vercel serves the site instead.
+- **Rating, triage, rules, permissions and data scoping are unchanged.** This is hosting only.
 
-1. Add a `web` service to `docker-compose.yml`: a multi-stage build of the frontend served by nginx, which proxies `/api` to the API. This is the same single-origin shape as CloudFront on AWS, so no CORS settings change.
-2. Add an optional one-shot `seed` service (a compose profile) that runs `scripts/seed_demo.py` against the API, so the book is not empty on first start.
-3. Tag releases (`v1.0.0` and up) on `main`, with a short CHANGELOG entry. CI already builds the API image on every push, so each tag is a tested build.
-4. Update README "Run it": `docker compose --profile seed up --build`, then open `http://localhost:8080`, or whichever port is chosen.
-5. Check: a clean clone on a machine with only Docker runs the demo, sign-in works through the mock OIDC server, and the System view shows migration head and row counts.
+## Cost
 
-Effort: about half a day. Risk: low. Nothing leaves the machine.
+AWS, us-east-1 list prices, estimated:
 
-## Phase 2: make the AWS code deployable (code only; still no spend)
+| Item | Per month |
+| --- | --- |
+| ECS Fargate, 1 task, 0.5 vCPU / 1 GB | ~$18 |
+| Application Load Balancer | ~$18 |
+| RDS Postgres db.t4g.micro, 20 GB | ~$15 |
+| Public IPv4 addresses | ~$11 |
+| CloudFront (API only), ECR, Secrets Manager, CloudWatch logs | under $3 |
+| **AWS total** | **~$63–66** |
+| Vercel Hobby (site and `.vercel.app` address) | $0 |
 
-All of this is written and validated in CI, but not applied.
+**Against the free plan credits** (new AWS accounts only):
+- **1 month:** about $65, covered by the $100 sign-up credit.
+- **2 months:** about $130, which needs the second $100. AWS grants it for completing setup activities in the console, so do these in week 1.
+- **On the free plan, AWS does not charge the card.** If credits run out, the account is paused, not billed.
+- A $40 budget alarm warns early in any case.
+- Confirm the exact credit terms on AWS's Free Tier page when signing up, because published sources disagree on when credits expire.
 
-1. **Sign-in:** add an Amazon Cognito user pool and app client to the Terraform. Cognito's issuer, JWKS URL and audience fill the existing `oidc_*` variables. `role` and `broker_id` become custom attributes that a pre-token-generation Lambda copies into the token. The API already reads exactly these claims, so `auth.py` does not change.
-   *Escalation:* this changes the auth scheme on AWS, so the owner approves before it is built.
-2. **HTTPS end to end:** an ACM certificate and an HTTPS listener on the ALB, the CloudFront origin set to https-only, and a secret origin header the ALB checks. Narrow `--forwarded-allow-ips` to the VPC CIDR.
-3. **Remote state:** an S3 backend with a DynamoDB lock table, created once by a small bootstrap stack.
-4. **Deploy pipeline** as a GitHub Actions workflow that runs only on manual dispatch or a release tag:
-   - Authenticate to AWS through GitHub's OIDC provider, which assumes a deploy role. No long-lived AWS keys are stored in GitHub.
+**Not included:** a custom domain such as `programdesk.dev` costs about $12–20 a year, and the free credits don't cover it. The `.vercel.app` address is free.
+
+## Decision needed: how reviewers sign in
+
+Locally, the sign-in page's one-click "demo identity" buttons use the README's demo API keys. On AWS those keys are switched off, so the buttons would not work. Choose one:
+
+| Option | Reviewer experience | Work | Trade-off |
+| --- | --- | --- | --- |
+| **A. Demo identities on** (recommended) | One click, the same as the local demo | ~0.5 day | The keys are already public in the README, so anyone with the link can act as any demo role and write fictional demo data. A reset task reseeds the database. Broker scoping and role permissions still apply per identity. |
+| **B. Real sign-in (Cognito)** | Sign in with published demo usernames and passwords | ~2 days extra | Shows a real OIDC login, and `auth.py` already accepts Cognito tokens. In practice it is no more private than A, because the demo passwords are published. |
+
+I recommend **A** for a 1 to 2 month hiring demo: reviewers get in with one click, and the data is fictional and resettable. This is an access-model decision under CLAUDE.md's escalation rules, so it is the owner's call.
+
+## Phase 1: build (my work, about 2 days, $0, nothing applied)
+
+1. **Terraform** (`infra/terraform/`):
+   - Turn off the S3 website bucket behind a variable, keeping CloudFront for `/api/*` only.
+   - Add the secret origin header between CloudFront and the ALB.
+   - Narrow `--forwarded-allow-ips` to the VPC CIDR.
+   - Add an AWS Budgets alarm at $40, emailed to the owner.
+   - Validated in CI as today.
+2. **`frontend/vercel.json`:** build settings (the Vite build of `frontend/`, empty `VITE_API_URL` so calls go to the same origin) and the `/api/*` rewrite. The CloudFront address is filled in after the AWS apply, because it doesn't exist until then.
+3. **Deploy workflow** (`.github/workflows/deploy.yml`), manual trigger only, gated by a GitHub environment that needs the owner's approval:
+   - Sign in to AWS with GitHub's OIDC provider. No AWS keys are stored in GitHub.
    - Build the API image, tag it with the git SHA, and push it to ECR.
    - Run `alembic upgrade head` as a one-off ECS task, and stop if it fails.
-   - Update the ECS service to the new task definition and wait for it to become stable.
-   - Build the frontend with `VITE_API_URL=` (same origin), sync it to S3, and invalidate CloudFront.
-   - Smoke test: `GET /api/health` and the landing page through CloudFront.
-   - The workflow is protected by a GitHub environment that needs the owner's approval.
-5. **Demo data:** a one-off ECS task that seeds directly through SQLAlchemy, not through the HTTP API with a demo key, so demo keys stay off in public.
-6. **Guardrails:** an AWS Budgets alarm, for example at $25 and $50 a month, sent by email to the owner, plus CloudWatch alarms on ALB 5xx errors and RDS CPU.
+   - Roll the ECS service and wait for it to be stable.
+   - Smoke test `GET /api/health` through CloudFront.
+4. **Demo-data task:** a one-off ECS task that seeds the book with the existing seed logic, and doubles as the "reset" button.
+5. **Sign-in:** option A sets `allow_demo_api_keys = true` for this deployment only. Option B adds a Cognito user pool, demo users and a login screen.
+6. **Docs:** `infra/README.md` gets the exact go-live and teardown commands, and the README gets the live link once it exists.
+7. Run all gates: backend and frontend tests (Node 20 too), the build, and `terraform validate`.
 
-Effort: 2 to 3 days. Risk: medium, mostly around Cognito claim mapping. The API code needs no change beyond the forwarded-IPs setting.
+## Phase 2: go live (owner's steps, about 1 hour)
 
-## Phase 3: go live on AWS (owner only, costs money)
+I never sign up, log in, or handle passwords or card details.
 
-**Rough cost, us-east-1 list prices, one task and the smallest RDS:**
+1. **AWS:** create a new account and choose the **Free plan**. Do the credit-earning activities in the console. Confirm the budget alarm email.
+2. **AWS access for the deploy:** create the GitHub deploy role (I provide a one-command Terraform bootstrap), then run `terraform apply` and review the plan before saying yes.
+3. **Deploy:** approve the deploy workflow in GitHub Actions, then run the demo-data task.
+4. **Vercel:** create a Hobby account, import the GitHub repo with the root directory set to `frontend/`, and pick the project name. That name becomes `<name>.vercel.app`. I then commit the CloudFront address into `vercel.json`, and Vercel redeploys on push.
 
-| Item | Cost |
+## Go-live checks
+
+- The site loads at the Vercel address and shows the landing page's live appetite, which means `/api/rules` reached AWS.
+- Each demo role signs in.
+- A broker sees only their own records, and another broker's record returns 404.
+- The auditor gets 403 on a write.
+- Rate a risk, then find it in the audit trail and in the System view's row counts. The System view shows the migration at head.
+- Pricing lab what-ifs work.
+- A phone check of the site over mobile data.
+
+## Running it (1 to 2 months)
+
+- Check AWS Billing weekly. The budget alarm emails at $40.
+- If the demo data gets messy, run the reset task.
+- Redeploys come from the deploy workflow. Website changes deploy on push to `main`.
+
+## Teardown (end of month 1 or 2; put the date in a calendar on launch day)
+
+1. Set `deletion_protection = false` on RDS and apply, then run `terraform destroy`. This removes every AWS resource and stops all AWS charges.
+2. Delete the RDS final snapshot, unless you want to keep it (a few cents a month).
+3. In Vercel, either delete the project or leave the site up. Without the API, the landing page still renders and says the API isn't running, but sign-in won't work.
+4. Close the AWS account or downgrade it, so it can't move onto a paid plan later.
+5. The README goes back to "run it locally". The Terraform stays in the repo as the reference.
+
+## Risks
+
+| Risk | Mitigation |
 | --- | --- |
-| Fargate 0.5 vCPU / 1 GB | ~$18 |
-| ALB | ~$18 |
-| RDS db.t4g.micro + 20 GB | ~$15 |
-| Public IPv4 addresses | ~$11 |
-| CloudFront, S3, ECR, Secrets Manager, CloudWatch, Cognito (under 10k users) | under $5 |
+| Credits run out before 2 months | Earn the second $100 in week 1. On the free plan, the account pauses instead of billing. Budget alarm at $40. |
+| Public writes with option A | Data is fictional, scoped and audited. The reset task restores the demo book. |
+| The `.vercel.app` name is taken | Pick the closest free name at Vercel import time. |
+| Forgetting teardown | Calendar date on launch day. The free plan also stops at 6 months. |
 
-That totals about **$65 to $70 a month**. Check it in the AWS Pricing Calculator before applying. Tearing down (step 7) stops the charges. RDS keeps a final snapshot, which costs a few cents a month until deleted.
+## Owner decisions
 
-**Steps**
-1. The owner creates or chooses the AWS account and sets the budget alarm first.
-2. Bootstrap the remote state, then run `terraform plan` and review it, then `terraform apply`.
-3. Create the Cognito demo users (an underwriter, an adjuster, an auditor and one broker each), with their `role` and `broker_id` attributes.
-4. Run the deploy workflow for the release tag, then the seed task.
-5. **Verify:**
-   - Sign in as each role.
-   - A broker sees only their own records, and another broker's record returns 404.
-   - The auditor gets 403 on writes.
-   - The System view shows the migration at head.
-   - Rate one risk and find it in the audit trail.
-6. **Rollback:** redeploy the previous git SHA. Migrations are additive and the app tolerates the previous schema, so rolling back the app does not need a down-migration. Database rollback uses RDS point-in-time restore.
-7. **Teardown:** RDS has `deletion_protection` on, so set it to false and apply first; then `terraform destroy`. Delete the final snapshot if it is not wanted.
-
-## Decisions for the owner
-
-1. **Phase 1 only (recommended):** keeps the no-spend decision, and gives reviewers a one-command demo that runs the same single-origin shape as production.
-2. **Phases 1 and 2:** adds the Cognito auth change, which needs approval, and a deploy pipeline, still at no cost. This shows the full release path in code.
-3. **All three phases:** about $65 to $70 a month while it runs. This reverses the 2026-12-16 no-spend decision.
+1. Approve this plan: Vercel for the website, AWS free credits for the backend, 1 to 2 months, then teardown.
+2. Sign-in option A (one-click demo identities, recommended) or B (Cognito).
