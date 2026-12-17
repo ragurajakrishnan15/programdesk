@@ -11,13 +11,12 @@ export const useRole = () => useContext(RoleContext);
 export const canDecide = (role) => role == null || role === "underwriter";
 
 // A decision chip. When its tone or text changes (Quote to Refer) it pops in with the spring.
-// The ProgramDesk mark: three ledger lines, each shorter than the last, like a worksheet totalling down.
-export function Mark({ size = 18 }) {
+// The ProgramDesk mark (spec 4.4): a forest rounded square with a mint dot at its centre.
+export function Mark({ size = 28 }) {
   return (
-    <svg className="mark" width={size} height={size} viewBox="0 0 18 18" aria-hidden="true" focusable="false">
-      <rect x="1" y="3" width="16" height="2.4" rx="1.2" />
-      <rect x="1" y="7.8" width="12" height="2.4" rx="1.2" />
-      <rect x="1" y="12.6" width="7" height="2.4" rx="1.2" />
+    <svg className="mark" width={size} height={size} viewBox="0 0 28 28" aria-hidden="true" focusable="false">
+      <rect className="mark-bg" x="0.5" y="0.5" width="27" height="27" rx="8" />
+      <circle className="mark-dot" cx="14" cy="14" r="5" />
     </svg>
   );
 }
