@@ -161,3 +161,21 @@ The copy states only what is true of this project. There are no invented custome
 - Uppercase tracked table headers (the current UI uses them): replaced with sentence case.
 - Identical rounded cards with soft shadows everywhere: replaced with bordered panels on two radii and no shadows.
 - Monospace for numbers: rejected. Tabular figures in the main face line up just as well and look calmer.
+
+## Navy and brass theme (owner decision 2026-12-16)
+
+The owner found the first palette too plain and chose navy and brass from three directions.
+
+| Token | Value | Use |
+|---|---|---|
+| `--navy` | #0f1f33 | Sidebar, landing hero, header and footer, primary buttons |
+| `--brass` | #d4a85a | The mark, the active nav bar, badges, the landing's main call to action. Only on navy or as a fill with navy text |
+| `--brass-ink` / `--brass-tint` | #7a5718 / #f7efdf | The worksheet's premium row: brass is where the money is |
+| `--ledger` | #1d4a7c | Links, focus rings, selection |
+| `--serif` | Iowan Old Style, Charter, Sitka, Cambria, Georgia, Noto Serif | Display only: page titles, the wordmark, headline numbers. The device's own serif, so nothing new downloads |
+
+Contrast (WCAG): white on navy 16.6:1; muted text #b4c1d1 on navy about 9:1; brass on navy and navy on brass 7.6:1; brass-ink on brass-tint 5.7:1; links on white 9.0:1; muted #5b6878 on paper 5.2:1.
+
+Depth is limited to two static shadows: `--shadow-1` under panels and `--shadow-3` under overlays and the hero worksheet. The landing hero's ledger lines are a CSS gradient, not an image. The mark (three ledger lines totalling down) is inline SVG. Headline figures use lining, tabular numerals so amounts line up.
+
+Measured on a 4x-throttled 375px phone through the pricing lab: no long tasks, worst frame 42ms. The entry chunk is 65 KB gzip.
