@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createSubmission } from "../api.js";
 import { Empty, ErrorNote, Field, Loading, PageHead, useRules } from "../lib/ui.jsx";
 import BindPanel from "./BindPanel.jsx";
 import QuoteCard from "./QuoteCard.jsx";
 import { useToast } from "../toast.jsx";
+import { PREFILL_EVENT, takePrefill } from "../lib/prefill.js";
+import { WhatIf } from "./WhatIf.jsx";
 
 const EMPTY = {
   business_name: "",
@@ -19,11 +21,21 @@ const EMPTY = {
 
 export default function Underwriting() {
   const rules = useRules();
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState(() => ({ ...EMPTY, ...(takePrefill() ?? {}) }));
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+
+  // The pricing lab hands its inputs over here, also when this view is already open.
+  useEffect(() => {
+    const on = () => {
+      const p = takePrefill();
+      if (p) { setForm({ ...EMPTY, ...p }); setResult(null); }
+    };
+    window.addEventListener(PREFILL_EVENT, on);
+    return () => window.removeEventListener(PREFILL_EVENT, on);
+  }, []);
 
   const set = (key) => (e) => {
     const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
@@ -113,7 +125,7 @@ export default function Underwriting() {
           <ErrorNote>{error}</ErrorNote>
           {busy && <Loading rows={5} label="Rating risk" />}
           {result ? (
-            <QuoteCard result={result}>
+            <QuoteCard result={result} actions={<WhatIf submission={result} />}>
               {result.bindable && (
                 <BindPanel submissionId={result.id} />
               )}

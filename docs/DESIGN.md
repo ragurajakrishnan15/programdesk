@@ -74,6 +74,57 @@ List and detail views use a two-column master/detail layout on wide screens and 
 4. Real states. Every list has a loading state, an empty state that tells you what to do, and an error state.
 5. Accessible by default: visible focus rings, keyboard-reachable rows, reduced motion respected, and status never shown by color alone.
 
+## Innovation pass (2026-12-16)
+
+Research: underwriting workbenches aim at a "decision-ready view" that shows pricing drivers, not only a price. The best internal tools are keyboard-first: a command palette as the single entry point, and j/k triage for queues. ProgramDesk spends its boldness on one thing, explaining a price, and keeps the rest quiet.
+
+1. **Pricing lab: what moves this price.** This is the bold element. Every rated submission gets a "What if" mode beside its worksheet. The underwriter changes any rating input (limit, losses, years in business, fire suppression, alarm, state, exposure), and the worksheet re-rates live under the submission's own stored rule version. Each changed factor row shows its old value struck through and its delta in dollars. A premium bridge then draws the price from base to final, one bar per factor. Bars are ledger green for a credit and ink for a surcharge, and the final bar is solid. A sensitivity list ranks "the factors that move this price most", for example "Limit $2M to $5M: +$4,212". Nothing is saved. The lab says so plainly ("Exploring. Nothing is saved.") and offers "Start a new submission with these inputs". Under the hood this is a pure preview endpoint: the same engine, no database write and no audit event. Decisions stay reproducible because previews are never decisions.
+2. **Command palette (Ctrl/Cmd K).** One search box for everything: views, submissions by business name or ID, policies by number, and actions ("New submission", "Open referral queue"). Each row shows its shortcut, so browsing it teaches the keys. It follows the WAI-ARIA combobox pattern.
+3. **Keyboard triage.** In the referral, submission and policy lists, j/k moves, Enter opens, and Escape returns to the list. In referrals, A focuses the approve form and D the decline form. "?" opens a shortcut sheet. Focus is always visible.
+
+## Motion system
+
+Rules, from the ui-ux-pro-max guidelines:
+- Every animation shows a cause and its effect.
+- Animate transform and opacity only.
+- Entering motion decelerates and leaving motion accelerates, and exits run at about 65% of the enter duration.
+- Animate one or two things per view at a time.
+- Never block input, and every animation can be interrupted.
+- With reduced motion, everything becomes instant except short opacity crossfades.
+- Plain CSS, the Web Animations API and the View Transitions API. No libraries.
+
+Tokens (in `:root`):
+
+| Token | Value | Used for |
+|---|---|---|
+| `--dur-press` | 90ms | button press scale 0.98 |
+| `--dur-quick` | 140ms | hover, focus, exits, toasts out |
+| `--dur-base` | 220ms | panels and dialogs entering, chips changing |
+| `--dur-slow` | 380ms | number tweens, bridge bars, the shared-element move |
+| `--ease-out` | cubic-bezier(.2,.8,.2,1) | arriving |
+| `--ease-in` | cubic-bezier(.4,0,1,1) | leaving |
+| `--ease-spring` | `linear()` spring approximation, slight overshoot | chips, the bridge, the stamp |
+| `--stagger` | 35ms | per item in a sequence |
+
+Where things move, and why:
+1. **Numbers tween.** When a premium, delta or count changes, it counts from the old value to the new one over `--dur-slow`, with tabular numerals so the width never jitters. It shows how much changed. Counts tween only on the first load of the Desk.
+2. **Changed rows flash.** In the pricing lab, a factor row whose multiplier changed gets a ledger-tint wash that fades over 600ms, so the eye finds what moved.
+3. **The premium bridge** grows with `transform: scaleX`, staggered by 35ms. On re-rate, each bar animates from its previous size to the new one rather than restarting.
+4. **Decision chips** crossfade and scale from 0.96 to 1 with the spring when a decision changes, for example Quote to Refer.
+5. **List to detail.** The selected row has a 3px ledger bar that slides between rows. The detail panel crossfades its content, and the business name morphs from the row into the detail title as a shared element (a View Transition with `view-transition-name`).
+6. **Route changes** use a 160ms crossfade of `main` through `document.startViewTransition`, while the sidebar holds still. Browsers without the API change routes instantly.
+7. **Resolved items leave the queue.** An approved or declined referral slides out to the right and fades, and the rows below move up with FLIP transforms, so the queue visibly shrinks by one.
+8. **Bind is a stamp.** The new policy number lands at scale 1.06 to 1 with the spring and a ledger outline that settles. It marks the moment a policy is issued.
+9. **The command palette** scales from 0.98 and fades in from the top bar's Search button, and leaves faster. The active-row highlight slides between rows.
+10. **Toasts** rise 8px and fade, and leave faster.
+11. **Loading** uses skeleton rows with a slow, low-contrast shimmer. It is the only infinite animation, and only while loading.
+
+Performance overrides (owner, 2026-12-16): route View Transitions, the shared-element morph, FLIP reflow, skeleton shimmer and the palette's sliding highlight were dropped; a resolved referral just fades for 140ms. The pricing lab, palette and landing page load as separate chunks, and sensitivity previews wait 600ms, run at most 4 at a time, cancel stale requests and do not auto-run with Data Saver.
+
+Never: animated decoration, bouncing icons, parallax, scroll-triggered reveals in the workstation, or the same duration on everything.
+
+**Performance budget (owner decision 2026-12-16: smooth on every device beats effects).** Items 5 and 6 (the View Transitions route crossfade and the shared-element morph), the FLIP part of item 7, the shimmer in item 11 and the palette's sliding highlight are cut. Snapshotting and reflow are what janks on low-end phones. What remains uses transform and opacity only, lasts at most 380ms, and has no box-shadow, filter or scroll-linked animation. Heavy views (pricing lab, command palette, landing) are lazy-loaded, and the entry chunk stays under 75 KB gzip. Screenshots are WebP and the font is the latin subset. Preview calls are debounced, capped at 4 in flight and cancelled when stale. Save-Data turns off the automatic sensitivity run. Nothing depends on the View Transitions or Web Animations APIs.
+
 ## Public site (landing page)
 
 The workstation is for people who already work in it. The public page answers a different question for a first-time visitor, such as a broker, a carrier or an engineer: what does this do, and why trust its numbers?

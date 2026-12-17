@@ -1,4 +1,5 @@
-import { Children, cloneElement, createContext, useContext, useEffect, useId, useRef, useState } from "react";
+import { Children, cloneElement, createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useTweenedNumber } from "./motion.js";
 
 export const RulesContext = createContext(null);
 export const useRules = () => useContext(RulesContext);
@@ -9,8 +10,31 @@ export const useRole = () => useContext(RoleContext);
 // Decision buttons are shown unless we positively know the role cannot use them. The server enforces it anyway.
 export const canDecide = (role) => role == null || role === "underwriter";
 
+// A decision chip. When its tone or text changes (Quote to Refer) it pops in with the spring.
 export function Chip({ tone = "neutral", children }) {
-  return <span className={`pill ${tone}`}>{children}</span>;
+  const label = Array.isArray(children) ? children.join("") : String(children ?? "");
+  const seen = useRef({ k: `${tone}|${label}`, n: 0 });
+  if (seen.current.k !== `${tone}|${label}`) seen.current = { k: `${tone}|${label}`, n: seen.current.n + 1 };
+  return <span key={seen.current.n} className={`pill ${tone}${seen.current.n ? " pop" : ""}`}>{children}</span>;
+}
+
+// A number that counts to its new value. `from` makes it count up on first render.
+export function Tween({ value, format = String, from }) {
+  const v = useTweenedNumber(value, { from });
+  return <>{value == null ? format(value) : format(v)}</>;
+}
+
+// Slides the 3px selected-row bar of a list (.table-wrap) to the row marked `.selected`.
+export function useSelectedBar(ref, dep) {
+  useLayoutEffect(() => {
+    const wrap = ref.current;
+    if (!wrap) return;
+    const row = wrap.querySelector("tr.selected");
+    if (!row) { wrap.style.setProperty("--bar-o", "0"); return; }
+    wrap.style.setProperty("--bar-y", `${row.offsetTop}px`);
+    wrap.style.setProperty("--bar-s", String((row.offsetHeight || 100) / 100));
+    wrap.style.setProperty("--bar-o", "1");
+  }, [ref, dep]);
 }
 
 export function Loading({ rows = 4, label = "Loading" }) {

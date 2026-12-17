@@ -20,6 +20,10 @@ Paste `dev-underwriter-key` into the sign-in box. Get one broker token ready:
 - "Every premium number traces to a named factor with a reason string. No black-box model."
 - Change the state to WY, which is outside the footprint, and show the decline with its reason. Set 3+ losses and show the referral.
 
+## Pricing lab (45 seconds)
+
+Open a rated submission and choose **What if**. Raise the limit from $1M to $2M and watch the changed factor show its old multiplier struck through with a dollar delta, and the bridge redraw. Raise losses to 3 and the chip flips to Refer with the reason. Point at "What moves this price most", click a row to apply it, then show "Exploring. Nothing is saved." Try Ctrl+K and j/k in the lists on the way.
+
 ## 2. Rules as data, versioned (45 seconds)
 
 Open `backend/app/rules/2026.12.1.json`.

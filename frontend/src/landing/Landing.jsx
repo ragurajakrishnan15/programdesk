@@ -138,7 +138,7 @@ export default function Landing({ signedIn = false }) {
             <div className="l-screens">
               {SCREENS.map(([name, alt, caption]) => (
                 <figure key={name}>
-                  <img src={`/screens/${name}.png`} alt={alt} width="1366" height="860" loading="lazy" decoding="async" />
+                  <img src={`/screens/${name}.webp`} alt={alt} width="1366" height="860" loading="lazy" decoding="async" />
                   <figcaption className="muted small">{caption}</figcaption>
                 </figure>
               ))}

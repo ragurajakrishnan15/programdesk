@@ -54,7 +54,7 @@ describe("landing page", () => {
 
   it("sends a signed-out visitor from the landing page to sign-in", async () => {
     render(<App />);
-    expect(screen.getByRole("heading", { level: 1, name: /priced in the open/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: /priced in the open/ })).toBeInTheDocument();
     const [open] = screen.getAllByRole("link", { name: "Open the workstation" });
     expect(open).toHaveAttribute("href", "#/signin");
     await act(async () => {

@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getAuditTrail, getPolicy, listPolicies } from "../api.js";
 import { POLICY_LABEL, POLICY_TONE, fmtDate, fmtDateTime, fmtShortDate, money, subjectLabel, words } from "../lib/format.js";
-import { Chip, DetailPane, Empty, ErrorNote, Loading, PAGE_SIZE, PageHead, Pager, useDebounced, useLoad } from "../lib/ui.jsx";
+import { Chip, DetailPane, Empty, ErrorNote, Loading, PAGE_SIZE, PageHead, Pager, useDebounced, useLoad, useSelectedBar } from "../lib/ui.jsx";
 import AuditTrail from "./AuditTrail.jsx";
+import { WhatIf } from "./WhatIf.jsx";
 import Worksheet from "./Worksheet.jsx";
+import { useListCursor } from "../lib/keys.js";
 
 export default function Policies({ selectedId }) {
   const [q, setQ] = useState("");
@@ -15,6 +17,14 @@ export default function Policies({ selectedId }) {
   const all = list.data ?? [];
   const rows = all.slice(offset, offset + PAGE_SIZE);
   const filtered = Boolean(search || status);
+  const [cursor, setCursor] = useListCursor({
+    count: rows.length,
+    onOpen: (i) => { location.hash = `#/policies/${rows[i].id}`; },
+    onEscape: () => { if (selectedId) location.hash = "#/policies"; },
+  });
+  useEffect(() => setCursor(-1), [offset, search, status]);
+  const wrap = useRef(null);
+  useSelectedBar(wrap, `${selectedId}|${rows.length}`);
 
   return (
     <>
@@ -38,14 +48,14 @@ export default function Policies({ selectedId }) {
             </Empty>
           )}
           {rows.length > 0 && (
-            <div className="table-wrap" aria-busy={list.loading}>
+            <div className="table-wrap" ref={wrap} aria-busy={list.loading}>
               <table className="table list stack">
                 <thead>
                   <tr><th>Policy</th><th>State</th><th>Effective</th><th className="num">Premium</th><th>Status</th></tr>
                 </thead>
                 <tbody>
-                  {rows.map((p) => (
-                    <tr key={p.id} className={selectedId === String(p.id) ? "selected" : ""} onClick={() => { location.hash = `#/policies/${p.id}`; }}>
+                  {rows.map((p, i) => (
+                    <tr key={p.id} data-cursor={cursor === i ? "true" : undefined} className={selectedId === String(p.id) ? "selected" : ""} onClick={() => { location.hash = `#/policies/${p.id}`; }}>
                       <td className="c-main">
                         <a href={`#/policies/${p.id}`} className="row-link nowrap" aria-current={selectedId === String(p.id) ? "true" : undefined}>{p.policy_number}</a>
                         <div className="muted small ellipsis">{p.business_name}</div>
@@ -128,7 +138,10 @@ function Detail({ id }) {
         </dl>
       </section>
       <section className="panel">
-        <h3>Rating worksheet</h3>
+        <div className="panel-head">
+          <h3>Rating worksheet</h3>
+          {p.submission?.input && <WhatIf submission={p.submission} />}
+        </div>
         {p.submission ? <Worksheet result={{ ...p.submission, premium_source: p.premium_source }} /> : <p className="muted">The underlying submission is not available.</p>}
         <p className="muted small meta"><a href={`#/submissions/${p.submission_id}`}>Open the submission</a></p>
       </section>
