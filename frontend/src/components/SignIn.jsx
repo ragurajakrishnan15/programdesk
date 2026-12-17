@@ -1,30 +1,47 @@
 import { useState } from "react";
 import { DEMO_KEYS } from "../api.js";
 import { Mark } from "../lib/ui.jsx";
+import { Icon } from "../lib/icons.jsx";
 
 const ROLES = [
-  ["underwriter", "Underwriter", "Rate, decide referrals, bind policies"],
-  ["adjuster", "Adjuster", "Triage and review claims"],
-  ["auditor", "Auditor", "Read-only access to decisions and audit trails"],
+  ["underwriter", "Underwriter", "Rate, decide referrals, bind policies", "policies"],
+  ["adjuster", "Adjuster", "Triage and review claims", "claims"],
+  ["auditor", "Auditor", "Read-only access to decisions and audit trails", "rules"],
+];
+
+const RECORD = [
+  ["Every premium", "traces to named factors with a reason"],
+  ["Every decision", "stores the rule version that made it"],
+  ["Every rule", "lives in a versioned file a reviewer can read"],
 ];
 
 export default function SignIn({ onSignIn }) {
   const [token, setToken] = useState("");
   return (
     <main className="signin">
-      <div className="signin-card">
-        <p className="wordmark"><Mark />ProgramDesk</p>
-        <h1>Sign in</h1>
-        <p className="lede">
+      <div className="signin-side">
+        <a className="wordmark" href="#/"><Mark />ProgramDesk</a>
+        <p className="signin-pitch">
           A working demo of a specialty insurance program: intake, explainable rating, referrals, binding and claims, with an audit trail on every decision.
         </p>
+        <dl className="signin-record">
+          {RECORD.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
+        </dl>
+      </div>
+      <div className="signin-card">
+        <h1>Sign in</h1>
+        <p className="lede muted">Pick a demo identity. Each one sees what its role allows; the server enforces it.</p>
 
         <h2 className="signin-h">Continue as a demo identity</h2>
         <div className="role-list">
-          {ROLES.map(([role, name, blurb]) => (
+          {ROLES.map(([role, name, blurb, icon]) => (
             <button key={role} type="button" className="role-btn" onClick={() => onSignIn(DEMO_KEYS[role])}>
-              <span className="role-name">{name}</span>
-              <span className="muted">{blurb}</span>
+              <span className="role-icon"><Icon name={icon} size={18} /></span>
+              <span className="role-text">
+                <span className="role-name">{name}</span>
+                <span className="muted">{blurb}</span>
+              </span>
+              <span className="role-go"><Icon name="arrow" /></span>
             </button>
           ))}
         </div>

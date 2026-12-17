@@ -1,7 +1,8 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { clearApiKey, getApiKey, getDesk, getRules, setApiKey } from "./api.js";
 import { identityOf } from "./lib/identity.js";
-import { Mark, RoleContext, RulesContext } from "./lib/ui.jsx";
+import { Mark, RoleContext, RuleSeal, RulesContext } from "./lib/ui.jsx";
+import { Icon } from "./lib/icons.jsx";
 import { DATA_CHANGED, ToastProvider } from "./toast.jsx";
 import { OPEN_PALETTE, paletteShortcut } from "./lib/keys.js";
 import ShortcutSheet from "./components/ShortcutSheet.jsx";
@@ -19,18 +20,20 @@ import System from "./components/System.jsx";
 import Submissions from "./components/Submissions.jsx";
 import Underwriting from "./components/Underwriting.jsx";
 
-// Nav follows the workflow: intake, decide, bind, service, report, rules.
+// Nav follows the workflow: intake, decide, bind, service, report, rules. Groups are the three jobs:
+// working submissions, looking after the book, and the controls a reviewer checks.
 const VIEWS = [
-  { id: "desk", label: "Desk", View: Desk },
-  { id: "new", label: "New submission", View: Underwriting },
-  { id: "submissions", label: "Submissions", View: Submissions },
-  { id: "referrals", label: "Referrals", View: Referrals },
-  { id: "policies", label: "Policies", View: Policies },
-  { id: "claims", label: "Claims", View: Claims },
-  { id: "portfolio", label: "Portfolio", View: Portfolio },
-  { id: "rules", label: "Rules", View: Rules },
-  { id: "system", label: "System", View: System },
+  { id: "desk", label: "Desk", View: Desk, group: "Underwriting" },
+  { id: "new", label: "New submission", View: Underwriting, group: "Underwriting" },
+  { id: "submissions", label: "Submissions", View: Submissions, group: "Underwriting" },
+  { id: "referrals", label: "Referrals", View: Referrals, group: "Underwriting" },
+  { id: "policies", label: "Policies", View: Policies, group: "Book" },
+  { id: "claims", label: "Claims", View: Claims, group: "Book" },
+  { id: "portfolio", label: "Portfolio", View: Portfolio, group: "Book" },
+  { id: "rules", label: "Rules", View: Rules, group: "Controls" },
+  { id: "system", label: "System", View: System, group: "Controls" },
 ];
+const GROUPS = [...new Set(VIEWS.map((v) => v.group))];
 
 // The current page lives in location.hash ("#/policies/42") so a refresh keeps it.
 // "#/" (or an empty hash) and "#/home" are the public landing page; "#/signin" is the sign-in screen.
@@ -113,26 +116,42 @@ export default function App() {
             <aside className="sidebar">
               <a className="wordmark" href="#/desk"><Mark />ProgramDesk</a>
               <nav aria-label="Main">
-                <ul>
-                  {VIEWS.map((v) => (
-                    <li key={v.id}>
-                      <a href={`#/${v.id}`} aria-current={route.view === v.id ? "page" : undefined}>
-                        <span>{v.label}</span>
-                        {v.id === "referrals" && openReferrals > 0 && <span className="badge" aria-label={`${openReferrals} open`}>{openReferrals}</span>}
-                        {v.id === "rules" && rules?.version && <span className="nav-sub">{rules.version}</span>}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
+                {GROUPS.map((g) => (
+                  <div className="nav-group" key={g}>
+                    <p className="nav-label">{g}</p>
+                    <ul>
+                      {VIEWS.filter((v) => v.group === g).map((v) => (
+                        <li key={v.id}>
+                          <a href={`#/${v.id}`} aria-current={route.view === v.id ? "page" : undefined}>
+                            <Icon name={v.id} />
+                            <span>{v.label}</span>
+                            {v.id === "referrals" && openReferrals > 0 && <span className="badge" aria-label={`${openReferrals} open`}>{openReferrals}</span>}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </nav>
+              {rules?.version && (
+                <a className="side-seal" href="#/rules">
+                  <span className="side-seal-k">Rating under</span>
+                  <RuleSeal version={rules.version} />
+                  <span className="side-seal-note">Every decision stores this version</span>
+                </a>
+              )}
             </aside>
             <div className="column">
               <header className="topbar">
-                <button type="button" className="btn small search-btn" onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE))}>
-                  Search <kbd>{paletteShortcut()}</kbd>
+                <button type="button" className="search-btn" onClick={() => window.dispatchEvent(new Event(OPEN_PALETTE))}>
+                  <Icon name="search" />
+                  <span className="search-text">Search<span className="search-more"> submissions, policies and pages</span></span>
+                  <kbd>{paletteShortcut()}</kbd>
                 </button>
-                <span className="muted">Signed in</span>
-                <strong>{who.label}</strong>
+                <span className="who">
+                  <span className="who-mono" aria-hidden="true">{who.label.slice(0, 1)}</span>
+                  <span className="who-text"><span className="muted small who-k">Signed in</span><strong>{who.label}</strong></span>
+                </span>
                 <button type="button" className="btn small" onClick={signOut}>Sign out</button>
               </header>
               <main id="main" ref={main} tabIndex={-1}>

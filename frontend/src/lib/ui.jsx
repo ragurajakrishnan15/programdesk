@@ -89,12 +89,30 @@ export function Field({ label, hint, inline = false, children }) {
   );
 }
 
-export function PageHead({ title, children }) {
+// Page title with a one-line statement of the screen's job.
+export function PageHead({ title, lead, children }) {
   return (
     <div className="page-head">
-      <h1>{title}</h1>
+      <div className="page-title">
+        <h1>{title}</h1>
+        {lead && <p className="page-lead">{lead}</p>}
+      </div>
       {children && <div className="page-actions">{children}</div>}
     </div>
+  );
+}
+
+// The rule-version seal: the one signature detail, shown wherever a decision is shown.
+export function RuleSeal({ version, prefix = "rule", quiet = false }) {
+  if (!version) return null;
+  return (
+    <span className={quiet ? "seal quiet" : "seal"}>
+      <svg className="seal-icon" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" focusable="false">
+        <circle cx="6" cy="6" r="4.75" fill="none" stroke="currentColor" strokeWidth="1.2" />
+        <circle cx="6" cy="6" r="1.6" fill="currentColor" />
+      </svg>
+      {prefix} {version}
+    </span>
   );
 }
 

@@ -58,7 +58,7 @@ export default function Claims() {
 
   return (
     <>
-      <PageHead title="Claims" />
+      <PageHead title="Claims" lead="First notice of loss in, priority and route out. Triage stores its rule version like any rating." />
       <div className="split claims-split">
         <div>
           <form className="panel form" onSubmit={submit}>

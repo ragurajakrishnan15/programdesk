@@ -96,7 +96,7 @@ export default function Referrals() {
   }, [focusReq]);
   return (
     <>
-      <PageHead title="Referrals">
+      <PageHead title="Referrals" lead="Risks the engine would not quote alone. Each decision needs an underwriter and a written reason.">
         <select aria-label="Referral status" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="open">Open</option>
           <option value="resolved">Resolved</option>
