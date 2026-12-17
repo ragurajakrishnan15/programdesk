@@ -10,7 +10,7 @@ output "ecr_repository_url" {
 
 output "github_environment_variables" {
   description = "Variables for the aws-demo GitHub environment. Save to a file and run: gh variable set --env aws-demo -f <file>"
-  value       = join("\n", [
+  value = join("\n", [
     "AWS_REGION=${var.region}",
     "AWS_DEPLOY_ROLE_ARN=${aws_iam_role.deploy.arn}",
     "ECR_REPOSITORY_URL=${aws_ecr_repository.api.repository_url}",

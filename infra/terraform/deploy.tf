@@ -85,7 +85,7 @@ data "aws_iam_policy_document" "deploy" {
   }
 
   statement {
-    sid     = "EcrPush"
+    sid = "EcrPush"
     actions = [
       "ecr:BatchCheckLayerAvailability",
       "ecr:BatchGetImage",
