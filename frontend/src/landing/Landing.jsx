@@ -129,7 +129,6 @@ export default function Landing({ signedIn = false }) {
   return (
     <div className="landing">
       <a className="skip" href="#l-main" onClick={(e) => jump(e, "l-main")}>Skip to content</a>
-      <p className="l-announce">Demo project: ProgramDesk is not an insurer, and every business name in it is fictional.</p>
 
       <header className={`l-header${scrolled ? " scrolled" : ""}`}>
         <div className="l-wrap l-header-in">
