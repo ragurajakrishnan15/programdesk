@@ -207,3 +207,20 @@ The owner found the navy and brass build still too plain and asked for a redesig
 **Contrast of new pairs (WCAG).** Nav labels and icons #8fa0b5 on navy 6.2:1; white on navy-3 11.8:1; brass on navy-3 5.4:1; brass numerals on navy-2 6.3:1; brass-ink on brass-tint 5.7:1; navy on brass-tint 14.5:1; credit green on white 6.0:1; ink-2 on neutral-bg 7.6:1; muted on paper-2 5.4:1; brass-ink and green bars on white 6.6:1 and 6.0:1. Status chips carry a word and a dot as well as their colour.
 
 **Performance.** No new dependency, no new font, no new image. The added motion is one rise-in of the page head (220ms, transform and opacity) and a 2px nudge on hovered arrows. Measured on a 4x-throttled 375px phone through the pricing lab: no long tasks, worst frame 28ms (35ms before the redesign). Desktop: worst frame 8ms. Entry chunk 67.1 KB gzip (was about 65 KB), entry CSS 8.5 KB gzip.
+
+## Forest & Mint (owner spec, 2026-12-17)
+
+The owner supplied a full design spec ("Forest & Mint") and asked for the UI to be rebuilt to it. It replaces the navy and brass theme and the underwriting-room landing page. UI only: no backend, rule, rating or permission change.
+
+**Tokens.** Ink `#0D1B18`, paper `#F5F6F0`, forest `#0F2E28` / `#173E36`, accent `#1B7A5E` (ink `#0E5843`), mint `#A3E6C4` (soft `#E2F5EA`), panel `#13261F`. Radii 14 / 22 px, pill buttons. Fraunces (display, 400 and italic), Inter (UI), JetBrains Mono (labels and numbers in code-like places), all self-hosted with Fontsource, latin subset only. The old token names (`--navy`, `--brass`, ...) are kept as aliases so the workstation picked up the theme without touching every rule.
+
+**Workstation.** Forest sidebar with a mint active bar, a forest-square logo with a mint dot, serif panel titles, mono table headers, pill buttons, mint numbers on forest tiles.
+
+**Landing page**, in the spec's order: announcement bar, frosted sticky header with a phone menu, hero with a broker/carrier toggle and an animated Rate → Quote → Bind mock, a tool strip, three value cards, broker and carrier cards, a dark "engine" section with three tabs, an appetite search, a closing call to action and a footer.
+
+**Where we departed from the spec, and why**
+- *Honest content.* The spec's example copy (tagline, commission and speed claims, partner logos, legal links, contact address) is placeholder marketing for a real business. ProgramDesk is a demo and not an insurer, so every claim on the page is something the code does. The "logo strip" lists the tools the project is built on. The proof stats count real things. The floating badge says "Stored with rule 2026.12.1" instead of a bind time.
+- *Real numbers in the demos.* The pipeline table, the rating playground (144 rating points) and the premium chart read `frontend/src/landing/engineSamples.json`, written by `scripts/gen_landing_samples.py` from the rating engine. `backend/tests/test_landing_samples.py` re-rates every entry, so the page cannot drift from the engine. The appetite search is built from the live `/api/rules` response plus the two real referral rules.
+- *Contrast.* Mint is used only on forest or ink (10.2:1). Focus rings are forest on light surfaces and mint on dark ones, because mint on white is 1.4:1. The "// illustrative data" notes use `#94A1AC` (5.5:1 on the panel) instead of the spec's `#6B7883` (3.5:1).
+- *Motion.* The mock, the chart and the scroll reveals run only while on screen, use transform and opacity, and stop under reduced motion. Measured on a 4x-throttled phone: no long tasks while the mock cycles, the bars change or the sliders move.
+- *Fonts.* A Georgia fallback sized to Fraunces' measured metrics keeps the hero from moving when the web font arrives: layout shift on a phone went from 0.096 to 0.001 (0.025 on desktop, from the sans nav).
