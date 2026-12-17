@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from "react";
 import { clearApiKey, getApiKey, getDesk, getRules, setApiKey } from "./api.js";
 import { identityOf } from "./lib/identity.js";
-import { RoleContext, RulesContext } from "./lib/ui.jsx";
+import { Mark, RoleContext, RulesContext } from "./lib/ui.jsx";
 import { DATA_CHANGED, ToastProvider } from "./toast.jsx";
 import { OPEN_PALETTE, paletteShortcut } from "./lib/keys.js";
 import ShortcutSheet from "./components/ShortcutSheet.jsx";
@@ -111,7 +111,7 @@ export default function App() {
           <div className="app">
             <a className="skip" href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}>Skip to content</a>
             <aside className="sidebar">
-              <a className="wordmark" href="#/desk">ProgramDesk</a>
+              <a className="wordmark" href="#/desk"><Mark />ProgramDesk</a>
               <nav aria-label="Main">
                 <ul>
                   {VIEWS.map((v) => (

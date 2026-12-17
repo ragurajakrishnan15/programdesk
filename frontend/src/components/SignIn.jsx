@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { DEMO_KEYS } from "../api.js";
+import { Mark } from "../lib/ui.jsx";
 
 const ROLES = [
   ["underwriter", "Underwriter", "Rate, decide referrals, bind policies"],
@@ -12,7 +13,7 @@ export default function SignIn({ onSignIn }) {
   return (
     <main className="signin">
       <div className="signin-card">
-        <p className="wordmark">ProgramDesk</p>
+        <p className="wordmark"><Mark />ProgramDesk</p>
         <h1>Sign in</h1>
         <p className="lede">
           A working demo of a specialty insurance program: intake, explainable rating, referrals, binding and claims, with an audit trail on every decision.

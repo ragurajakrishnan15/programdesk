@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { getRules } from "../api.js";
+import { Mark } from "../lib/ui.jsx";
 import { money, moneyWhole, rateText, sentence } from "../lib/format.js";
 import example from "./heroExample.json";
 import "./landing.css";
@@ -75,11 +76,11 @@ export default function Landing({ signedIn = false }) {
       <a className="skip" href="#l-main" onClick={(e) => jump(e, "l-main")}>Skip to content</a>
       <header className="l-header">
         <div className="l-wrap l-header-in">
-          <a className="l-wordmark" href="#/">ProgramDesk</a>
+          <a className="l-wordmark" href="#/"><Mark />ProgramDesk</a>
           <nav aria-label="Page sections" className="l-nav">
             {NAV.map(([id, label]) => <a key={id} href={`#${id}`} onClick={(e) => jump(e, id)}>{label}</a>)}
           </nav>
-          <a className="btn small l-open" href={openHref}>{signedIn ? "Open desk" : "Open the workstation"}</a>
+          <a className="btn small brass l-open" href={openHref}>{signedIn ? "Open desk" : "Open the workstation"}</a>
         </div>
       </header>
 
@@ -92,13 +93,13 @@ export default function Landing({ signedIn = false }) {
                 ProgramDesk takes a broker's submission from intake to a bound policy. Every premium is built from named factors you can read, and every decision is recorded with the rules that made it.
               </p>
               <div className="l-actions">
-                <a className="btn primary l-cta" href={openHref}>Open the workstation</a>
-                <a className="btn l-cta" href="#how-it-works" onClick={(e) => jump(e, "how-it-works")}>See how it works</a>
+                <a className="btn brass l-cta" href={openHref}>Open the workstation</a>
+                <a className="btn l-cta l-ghost" href="#how-it-works" onClick={(e) => jump(e, "how-it-works")}>See how it works</a>
               </div>
             </div>
             <figure className="l-hero-fig">
               <HeroWorksheet />
-              <figcaption className="muted small">A real rating from the engine, rule version {example.rule_version}.</figcaption>
+              <figcaption className="small l-hero-note">A real rating from the engine, rule version {example.rule_version}.</figcaption>
             </figure>
           </div>
         </section>
@@ -173,7 +174,7 @@ export default function Landing({ signedIn = false }) {
       <footer className="l-footer">
         <div className="l-wrap l-footer-in">
           <div className="l-footer-top">
-            <a className="l-wordmark" href="#/">ProgramDesk</a>
+            <a className="l-wordmark" href="#/"><Mark />ProgramDesk</a>
             <nav aria-label="Footer">
               {NAV.map(([id, label]) => <a key={id} href={`#${id}`} onClick={(e) => jump(e, id)}>{label}</a>)}
             </nav>

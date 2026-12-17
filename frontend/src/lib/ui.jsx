@@ -11,6 +11,17 @@ export const useRole = () => useContext(RoleContext);
 export const canDecide = (role) => role == null || role === "underwriter";
 
 // A decision chip. When its tone or text changes (Quote to Refer) it pops in with the spring.
+// The ProgramDesk mark: three ledger lines, each shorter than the last, like a worksheet totalling down.
+export function Mark({ size = 18 }) {
+  return (
+    <svg className="mark" width={size} height={size} viewBox="0 0 18 18" aria-hidden="true" focusable="false">
+      <rect x="1" y="3" width="16" height="2.4" rx="1.2" />
+      <rect x="1" y="7.8" width="12" height="2.4" rx="1.2" />
+      <rect x="1" y="12.6" width="7" height="2.4" rx="1.2" />
+    </svg>
+  );
+}
+
 export function Chip({ tone = "neutral", children }) {
   const label = Array.isArray(children) ? children.join("") : String(children ?? "");
   const seen = useRef({ k: `${tone}|${label}`, n: 0 });

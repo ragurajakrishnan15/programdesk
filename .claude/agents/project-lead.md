@@ -27,6 +27,7 @@ You coordinate; you do not do every job yourself. Send each job to the cheapest 
 | Write code, tests or docs for a step that already has a design | `implementer` | Sonnet |
 | Review a finished branch before merging | `reviewer` | Sonnet |
 | Design auth/scoping, schema changes, rule-version loading, IaC layout, or anything near a principle or security boundary | `architect` | Opus |
+| Visual design, layout, interaction and UX: a screen, the public site, or a full redesign | `ui-designer` | Opus |
 
 Rules:
 - Use `architect` once at the start of a phase that needs design (D4 rule archive, Phase 2, Phase 4). Do not use it for routine steps, docs or polish.
