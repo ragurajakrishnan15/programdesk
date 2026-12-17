@@ -131,4 +131,14 @@ describe("landing page", () => {
     links.forEach((l) => expect(l).toHaveAttribute("href", "#/desk"));
     expect(screen.queryByRole("link", { name: "Sign in" })).not.toBeInTheDocument();
   });
+
+  it("links only into the product, never to the source code", () => {
+    const { unmount } = render(<Landing />);
+    screen.getAllByRole("link").forEach((l) => expect(l.getAttribute("href")).toMatch(/^#/));
+    expect(screen.getByRole("link", { name: "Rules sheet" })).toHaveAttribute("href", "#/signin");
+    unmount();
+    render(<Landing signedIn />);
+    expect(screen.getByRole("link", { name: "Rules sheet" })).toHaveAttribute("href", "#/rules");
+    expect(screen.getByRole("link", { name: "System status" })).toHaveAttribute("href", "#/system");
+  });
 });

@@ -11,8 +11,6 @@ import "./landing.css";
 // Every number on it is real: the hero is heroExample.json and the demos read engineSamples.json, both
 // produced by the rating engine and re-checked by backend tests (test_landing_example, test_landing_samples).
 
-const REPO = "https://github.com/ragurajakrishnan15/programdesk";
-const RULE_FILE = `${REPO}/blob/main/backend/app/rules/${example.rule_version}.json`;
 
 const NAV = [
   ["value", "Why it works"],
@@ -205,12 +203,11 @@ export default function Landing({ signedIn = false }) {
             <div className="l-cta-block reveal on-dark">
               <div>
                 <h2 id="l-h-cta">Ready to see it <em>run?</em></h2>
-                <p>Sign in with a demo identity and work a real queue: rate a risk, decide a referral, bind a policy. The whole stack runs locally with one <code>docker compose up</code>, usually in a couple of minutes.</p>
+                <p>Sign in with a demo identity and work a real queue: rate a risk, decide a referral, bind a policy. One click, no password, nothing to install.</p>
               </div>
               <div className="l-routes">
                 <a className="btn highlight" href={openHref}>I'm a broker <Arr /></a>
                 <a className="btn l-ghost-dark" href={openHref}>I'm an underwriter <Arr /></a>
-                <a className="btn l-ghost-dark" href={REPO} target="_blank" rel="noopener noreferrer">Something else: read the code <Arr /></a>
               </div>
             </div>
           </div>
@@ -227,10 +224,8 @@ export default function Landing({ signedIn = false }) {
             <nav aria-label="Navigate"><h2>Navigate</h2>{NAV.map(([id, label]) => <a key={id} href={`#${id}`} onClick={(e) => jump(e, id)}>{label}</a>)}</nav>
             <nav aria-label="Info">
               <h2>Info</h2>
-              <a href={REPO} target="_blank" rel="noopener noreferrer">Source on GitHub</a>
-              <a href={`${REPO}/blob/main/docs/DESIGN.md`} target="_blank" rel="noopener noreferrer">Design notes</a>
-              <a href={`${REPO}/blob/main/CLAUDE.md`} target="_blank" rel="noopener noreferrer">Decision log</a>
-              <a href={RULE_FILE} target="_blank" rel="noopener noreferrer">Rule file</a>
+              <a href={signedIn ? "#/rules" : "#/signin"}>Rules sheet</a>
+              <a href={signedIn ? "#/system" : "#/signin"}>System status</a>
             </nav>
             <nav aria-label="Account">
               <h2>Account</h2>
