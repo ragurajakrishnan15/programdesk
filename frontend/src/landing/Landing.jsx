@@ -31,8 +31,10 @@ const AUDIENCE = [
 const SCREENS = [
   ["desk", "The workstation desk showing open referrals, quotes ready to bind and a feed of recent decisions.", "The desk: what needs a decision today."],
   ["worksheet", "A rating worksheet listing the base premium, each factor with its reason and running total, and the final premium.", "The rating worksheet: every factor named, every step totalled."],
+  ["lab", "The pricing lab with the limit raised to $5,000,000, the changed factor marked and a premium bridge from base to final premium.", "The pricing lab: change an input and see which factor moved the price."],
   ["policy", "A policy detail page with declarations, the rating worksheet it was bound on and an audit trail.", "A bound policy, with the worksheet and the audit trail behind it."],
   ["rules", "The rules page with tables of classes, limit factors, state factors and tiers for one rule version.", "The rules page: the rate file, readable without reading code."],
+  ["system", "The system page showing the database engine, migration revision, row counts per table and the latest writes.", "The system page: where the data lives, and what was written last."],
 ];
 
 const STACK = [
