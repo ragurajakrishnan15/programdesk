@@ -90,7 +90,7 @@ describe("Pricing lab", () => {
 
   it("ranks what moves the price most and applies a choice on click", async () => {
     render(<PricingLab submission={submission} onClose={() => {}} />);
-    const rows = await screen.findAllByRole("button", { name: /Limit \$1M to \$2M/ }, { timeout: 4000 });
+    const rows = await screen.findAllByRole("button", { name: /Limit \$1M to \$2M/ }, { timeout: 12000 });
     expect(rows[0]).toHaveTextContent("+$4,025");
     const list = screen.getByRole("region", { name: "What moves this price most" });
     const amounts = within(list).getAllByRole("button").map((b) => Math.abs(Number(b.lastChild.textContent.replace(/[^0-9.-]/g, ""))));
@@ -100,7 +100,9 @@ describe("Pricing lab", () => {
     expect(previewRate.mock.calls[0][1]).toBeInstanceOf(AbortSignal);
     fireEvent.click(rows[0]);
     await waitFor(() => expect(limitSelect()).toHaveValue("2000000"));
-  });
+    // Real timers: a 250ms debounce, a 600ms stillness wait, then the ranked requests. CI runners
+    // are slower than a laptop (this took just over 4s there), so allow generous headroom.
+  }, 20000);
 
   it("resets to the submitted inputs", async () => {
     render(<PricingLab submission={submission} onClose={() => {}} />);
