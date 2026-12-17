@@ -1,5 +1,5 @@
 import { exposureWord, money, rateText, subjectLabel, words } from "../lib/format.js";
-import { useRules } from "../lib/ui.jsx";
+import { RuleSeal, useRules } from "../lib/ui.jsx";
 
 const BASE_RE = /^Base premium \$[\d,.]+:\s*(.*)$/;
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -86,7 +86,7 @@ export default function Worksheet({ result }) {
         </li>
         {steps.map((f) => (
           <li key={f.name}>
-            <span className="ws-step"><span className="op">×</span> <span className="mult">{f.multiplier.toFixed(3)}</span></span>
+            <span className="ws-step"><span className="op">×</span> <span className={`mult ${f.multiplier < 1 ? "credit" : f.multiplier > 1 ? "charge" : ""}`}>{f.multiplier.toFixed(3)}</span></span>
             <span className="fname">{words(f.name)}</span>
             <span className="num">{money(f.total)}</span>
             <span className="freason">{f.reason}</span>
@@ -116,5 +116,7 @@ export default function Worksheet({ result }) {
 }
 
 function Meta({ version }) {
-  return version ? <p className="muted small meta">Rule version {version}. Rerun with this version to reproduce the number.</p> : null;
+  return version ? (
+    <p className="meta"><RuleSeal version={version} /> <span className="muted small">Rule version {version}. Rerun with this version to reproduce the number.</span></p>
+  ) : null;
 }

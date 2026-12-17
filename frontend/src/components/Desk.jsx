@@ -1,6 +1,7 @@
 import { getDesk, getPortfolio } from "../api.js";
-import { moneyWhole, relativeTime, sentence } from "../lib/format.js";
-import { Empty, ErrorNote, Loading, PageHead, Tween, useLoad } from "../lib/ui.jsx";
+import { actionLabel, moneyWhole, relativeTime, sentence } from "../lib/format.js";
+import { Icon } from "../lib/icons.jsx";
+import { Empty, ErrorNote, Loading, PageHead, RuleSeal, Tween, useLoad } from "../lib/ui.jsx";
 
 const plural = (n, one, many) => (n === 1 ? one : many);
 
@@ -18,8 +19,8 @@ export default function Desk() {
     return { desk: desk.value, quoteRate: book.status === "fulfilled" ? book.value.quote_rate : null };
   }, []);
 
-  if (loading && !data) return <><PageHead title="Desk" /><Loading rows={5} label="Loading desk" /></>;
-  if (error) return <><PageHead title="Desk" /><ErrorNote onRetry={reload}>{error}</ErrorNote></>;
+  if (loading && !data) return <><PageHead title="Desk" lead="What needs a decision today, and what the book looks like." /><Loading rows={5} label="Loading desk" /></>;
+  if (error) return <><PageHead title="Desk" lead="What needs a decision today, and what the book looks like." /><ErrorNote onRetry={reload}>{error}</ErrorNote></>;
 
   const { desk: d, quoteRate } = data;
   const queues = [
@@ -30,52 +31,56 @@ export default function Desk() {
 
   return (
     <>
-      <PageHead title="Desk" />
-      <div className="split even">
+      <PageHead title="Desk" lead="What needs a decision today, and what the book looks like." />
+      <section className="desk-band" aria-labelledby="desk-needs">
+        <h2 id="desk-needs" className="desk-band-h">Needs you</h2>
+        <ul className="queue">
+          {queues.map(([n, label, href]) => (
+            <li key={label}>
+              <a href={href}>
+                <span className="queue-n"><Tween value={n} from={0} format={(v) => String(Math.round(v))} /></span>
+                <span className="queue-label">{label}</span>
+                <span className="chev" aria-hidden="true"><Icon name="arrow" /></span>
+              </a>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="desk-grid">
         <section className="panel flush">
-          <div className="panel-head pad"><h2>Needs you</h2></div>
-          <ul className="queue">
-            {queues.map(([n, label, href]) => (
-              <li key={label}>
-                <a href={href}>
-                  <span className="queue-n"><Tween value={n} from={0} format={(v) => String(Math.round(v))} /></span>
-                  <span className="queue-label">{label}</span>
-                  <span className="chev" aria-hidden="true">&rsaquo;</span>
-                </a>
-              </li>
-            ))}
-          </ul>
+          <div className="panel-head pad"><h2>Latest decisions</h2><span className="muted small">From the audit trail</span></div>
+          {d.recent.length === 0 ? (
+            <Empty title="No decisions yet">Rate a risk from New submission and it shows up here.</Empty>
+          ) : (
+            <ol className="feed">
+              {d.recent.map((e, i) => {
+                const href = ENTITY_HREF[e.entity_type]?.(e.entity_id);
+                return (
+                  <li key={`${e.entity_id}-${i}`}>
+                    <span className={`feed-kind k-${e.entity_type}`}>{actionLabel(e.action)}</span>
+                    <span className="feed-what">{href ? <a href={href}>{e.summary || sentence(e.action)}</a> : e.summary || sentence(e.action)}</span>
+                    <span className="feed-meta">
+                      <time className="muted small" dateTime={e.created_at}>{relativeTime(e.created_at)}</time>
+                      <RuleSeal version={e.rule_version} quiet />
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
         </section>
 
-        <section className="panel flush">
+        <section className="panel flush book-panel">
           <div className="panel-head pad"><h2>Book</h2></div>
           <dl className="book">
-            <div><dt>Premium in force</dt><dd><Tween value={d.premium_in_force} from={0} format={moneyWhole} /></dd></div>
+            <div className="book-lead"><dt>Premium in force</dt><dd><Tween value={d.premium_in_force} from={0} format={moneyWhole} /></dd></div>
             <div><dt>Policies in force</dt><dd><Tween value={d.policies_in_force} from={0} format={(v) => String(Math.round(v))} /></dd></div>
             <div><dt>Quote rate</dt><dd>{quoteRate == null ? "n/a" : <Tween value={quoteRate * 100} from={0} format={(v) => `${Math.round(v)}%`} />}</dd></div>
           </dl>
+          <p className="book-foot"><a href="#/portfolio">Portfolio and back-test</a></p>
         </section>
       </div>
-
-      <section className="panel flush">
-        <div className="panel-head pad"><h2>Latest decisions</h2><span className="muted small">From the audit trail</span></div>
-        {d.recent.length === 0 ? (
-          <Empty title="No decisions yet">Rate a risk from New submission and it shows up here.</Empty>
-        ) : (
-          <ol className="feed">
-            {d.recent.map((e, i) => {
-              const href = ENTITY_HREF[e.entity_type]?.(e.entity_id);
-              return (
-                <li key={`${e.entity_id}-${i}`}>
-                  <time className="muted small" dateTime={e.created_at}>{relativeTime(e.created_at)}</time>
-                  <span>{href ? <a href={href}>{e.summary || sentence(e.action)}</a> : e.summary || sentence(e.action)}</span>
-                  <span className="muted small">rule {e.rule_version}</span>
-                </li>
-              );
-            })}
-          </ol>
-        )}
-      </section>
     </>
   );
 }

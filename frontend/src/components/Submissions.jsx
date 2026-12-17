@@ -38,7 +38,7 @@ export default function Submissions({ selectedId }) {
 
   return (
     <>
-      <PageHead title="Submissions" />
+      <PageHead title="Submissions" lead="Every risk rated, with the worksheet behind its premium and the rule version that priced it." />
       <div className={`split wide ${selectedId ? "has-detail" : ""}`}>
         <section className="panel flush">
           <div className="filters">

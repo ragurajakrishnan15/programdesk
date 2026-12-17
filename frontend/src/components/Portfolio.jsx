@@ -13,15 +13,15 @@ export default function Portfolio() {
     getPortfolio().then(setData).catch((e) => setError(e.message));
   }, []);
 
-  if (error) return <><PageHead title="Portfolio" /><ErrorNote>{error}</ErrorNote></>;
-  if (!data) return <><PageHead title="Portfolio" /><Loading rows={5} label="Loading portfolio" /></>;
+  if (error) return <><PageHead title="Portfolio" lead="The book by class, tier and route, and a back-test of the rates against synthetic losses." /><ErrorNote>{error}</ErrorNote></>;
+  if (!data) return <><PageHead title="Portfolio" lead="The book by class, tier and route, and a back-test of the rates against synthetic losses." /><Loading rows={5} label="Loading portfolio" /></>;
 
   const classRows = Object.entries(data.by_class);
   const maxPremium = Math.max(1, ...classRows.map(([, v]) => v.written_premium));
 
   return (
     <>
-      <PageHead title="Portfolio" />
+      <PageHead title="Portfolio" lead="The book by class, tier and route, and a back-test of the rates against synthetic losses." />
       <div className="kpis">
         <Kpi label="Written premium" value={moneyWhole(data.written_premium)} />
         <Kpi label="Submissions" value={data.submissions} />

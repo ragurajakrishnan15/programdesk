@@ -9,10 +9,7 @@ export default function System() {
   const d = sys.data;
   return (
     <>
-      <PageHead title="System" />
-      <p className="muted lede">
-        Where the data lives. These figures are read from the running database, scoped to what you are allowed to see.
-      </p>
+      <PageHead title="System" lead="Where the data lives. These figures are read from the running database, scoped to what you are allowed to see." />
       <ErrorNote onRetry={sys.reload}>{sys.error}</ErrorNote>
       {sys.loading && !d && <Loading rows={6} label="Loading system details" />}
       {d && (

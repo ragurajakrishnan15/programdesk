@@ -12,7 +12,7 @@ export default function Rules() {
 
   return (
     <>
-      <PageHead title="Rules">
+      <PageHead title="Rules" lead="Read-only. Rules change only by shipping a new version file. Every decision stores the version it used, so any past number can be reproduced.">
         {d && (
           <label className="inline-select">
             <span className="muted">Version</span>
@@ -22,9 +22,6 @@ export default function Rules() {
           </label>
         )}
       </PageHead>
-      <p className="muted lede">
-        Read-only. Rules change only by shipping a new version file. Every decision stores the version it used, so any past number can be reproduced.
-      </p>
       <ErrorNote onRetry={rules.reload}>{rules.error}</ErrorNote>
       {rules.loading && !d && <Loading rows={6} label="Loading rules" />}
       {d && <Sheet r={d.rules} version={d.version} current={d.version === d.current} />}

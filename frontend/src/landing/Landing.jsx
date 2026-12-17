@@ -13,13 +13,15 @@ const NAV = [
   ["built-with", "Built with"],
 ];
 
+const territory = example.factors.find((f) => f.name === "territory");
+// Each step carries one specimen line in the product's own vocabulary.
 const STEPS = [
-  ["Submit", "A broker sends a risk. It is checked against the program's appetite and footprint before anything is priced."],
-  ["Rate", "The base premium comes from exposure and class rate. Each factor then applies with a reason you can read."],
-  ["Refer", "Risks that need judgment go to an underwriter, who decides with a written reason."],
-  ["Bind", "A quote binds to a policy with a 12-month term and a policy number."],
-  ["Claims", "Claims are triaged P1 to P3, with a route and flags for the adjuster."],
-  ["Audit", "Every decision is stored with its input, output and rule version, so it can be reproduced."],
+  ["Submit", "A broker sends a risk. It is checked against the program's appetite and footprint before anything is priced.", `${sentence(example.input.business_class)}, ${example.input.state}: in appetite`],
+  ["Rate", "The base premium comes from exposure and class rate. Each factor then applies with a reason you can read.", `× ${territory.multiplier.toFixed(3)}  ${territory.reason}`],
+  ["Refer", "Risks that need judgment go to an underwriter, who decides with a written reason.", "Refer: reason required"],
+  ["Bind", "A quote binds to a policy with a 12-month term and a policy number.", "Policy period: 12 months"],
+  ["Claims", "Claims are triaged P1 to P3, with a route and flags for the adjuster.", "P3: standard adjuster"],
+  ["Audit", "Every decision is stored with its input, output and rule version, so it can be reproduced.", `rule ${example.rule_version}`],
 ];
 
 const AUDIENCE = [
@@ -47,9 +49,9 @@ const STACK = [
 ];
 
 const PRINCIPLES = [
-  ["Explainable", "Every premium traces to a named factor with a reason. There is no black-box model."],
-  ["Versioned decisions", "Every rating and triage stores its rule version, so a past decision can be reproduced."],
-  ["Rules as data", "Rates, factors and thresholds live in a versioned JSON file a reviewer can read without reading Python."],
+  ["Explainable", "Every premium traces to a named factor with a reason. There is no black-box model.", "The rating worksheet"],
+  ["Versioned decisions", "Every rating and triage stores its rule version, so a past decision can be reproduced.", "The audit trail"],
+  ["Rules as data", "Rates, factors and thresholds live in a versioned JSON file a reviewer can read without reading Python.", "The rules page"],
 ];
 
 const STEP_MS = 120;
@@ -96,6 +98,10 @@ export default function Landing({ signedIn = false }) {
                 <a className="btn brass l-cta" href={openHref}>Open the workstation</a>
                 <a className="btn l-cta l-ghost" href="#how-it-works" onClick={(e) => jump(e, "how-it-works")}>See how it works</a>
               </div>
+              <ul className="l-proof">
+                <li><b>{example.factors.length}</b> named factors behind this premium</li>
+                <li>Stored with rule <b>{example.rule_version}</b>, so it can be rerun</li>
+              </ul>
             </div>
             <figure className="l-hero-fig">
               <HeroWorksheet />
@@ -104,15 +110,34 @@ export default function Landing({ signedIn = false }) {
           </div>
         </section>
 
+        <section className="l-section l-rules" aria-labelledby="l-h-rules">
+          <div className="l-wrap">
+            <div className="l-head">
+              <h2 id="l-h-rules">Three rules the engine never breaks</h2>
+              <p className="muted">Each one shows up on a screen you can open.</p>
+            </div>
+            <dl className="l-ledger">
+              {PRINCIPLES.map(([k, v, where], i) => (
+                <div key={k}>
+                  <dt><span className="l-ledger-n" aria-hidden="true">{i + 1}</span>{k}</dt>
+                  <dd>{v}</dd>
+                  <dd className="l-ledger-where">Where you see it: {where}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
         <section id="how-it-works" tabIndex={-1} className="l-section" aria-labelledby="l-h-how">
           <div className="l-wrap">
             <h2 id="l-h-how">How a program runs</h2>
             <ol className="l-steps">
-              {STEPS.map(([title, text], i) => (
+              {STEPS.map(([title, text, specimen], i) => (
                 <li key={title}>
                   <span className="l-step-n" aria-hidden="true">{i + 1}</span>
                   <h3>{title}</h3>
                   <p className="muted">{text}</p>
+                  <p className="l-specimen">{specimen}</p>
                 </li>
               ))}
             </ol>
@@ -135,12 +160,12 @@ export default function Landing({ signedIn = false }) {
           </div>
         </section>
 
-        <section className="l-section" aria-labelledby="l-h-inside">
+        <section className="l-section l-inside" aria-labelledby="l-h-inside">
           <div className="l-wrap">
             <h2 id="l-h-inside">Inside the workstation</h2>
             <div className="l-screens">
-              {SCREENS.map(([name, alt, caption]) => (
-                <figure key={name}>
+              {SCREENS.map(([name, alt, caption], i) => (
+                <figure key={name} className={i === 1 ? "l-shot-lead" : undefined}>
                   <img src={`/screens/${name}.webp`} alt={alt} width="1366" height="860" loading="lazy" decoding="async" />
                   <figcaption className="muted small">{caption}</figcaption>
                 </figure>
@@ -156,10 +181,10 @@ export default function Landing({ signedIn = false }) {
               <dl className="l-stack">
                 {STACK.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
               </dl>
-              <div>
-                <ul className="l-principles">
-                  {PRINCIPLES.map(([k, v]) => <li key={k}><h3>{k}</h3><p className="muted">{v}</p></li>)}
-                </ul>
+              <div className="l-built-side">
+                <p className="l-built-note">
+                  Rating and triage are pure functions with no database access. Roles are enforced on the server. The same models run on PostgreSQL 16 in CI and SQLite in tests.
+                </p>
                 <ul className="l-links">
                   <li><a href={REPO} target="_blank" rel="noopener noreferrer">Source on GitHub</a></li>
                   <li><a href={`${REPO}/blob/main/docs/DESIGN.md`} target="_blank" rel="noopener noreferrer">Design notes</a></li>
@@ -210,14 +235,17 @@ function HeroWorksheet() {
     input.fire_suppression && "fire suppression",
     input.alarm_monitored && "monitored alarm",
   ].filter(Boolean);
-    const delay = (i) => `${i * STEP_MS}ms`;
+  const delay = (i) => `${i * STEP_MS}ms`;
   const last = steps.length + 1;
 
   return (
     <div className="l-ws">
       <div className="l-ws-head">
-        <p className="l-ws-name">{input.business_name}</p>
-        <p className="muted small">{facts.join(", ")}</p>
+        <div className="l-ws-title">
+          <p className="l-ws-name">{input.business_name}</p>
+          <p className="muted small">{facts.join(", ")}</p>
+        </div>
+        <span className="l-ws-stamp">Quote<span className="l-ws-tier">Tier {tier}</span></span>
       </div>
       <ol className={`worksheet${animate ? " animate" : ""}`} aria-label="Rating worksheet for Harbor Street Diner">
         <li style={{ "--d": delay(0) }}>

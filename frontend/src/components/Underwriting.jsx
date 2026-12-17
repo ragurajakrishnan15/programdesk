@@ -64,13 +64,13 @@ export default function Underwriting() {
     }
   }
 
-  if (rules?.error) return <><PageHead title="New submission" /><ErrorNote>{`Could not load the rating rules. ${rules.error}`}</ErrorNote></>;
-  if (!rules) return <><PageHead title="New submission" /><Loading label="Loading rating rules" /></>;
+  if (rules?.error) return <><PageHead title="New submission" lead="Enter a risk and rate it. The premium builds up factor by factor as you read it." /><ErrorNote>{`Could not load the rating rules. ${rules.error}`}</ErrorNote></>;
+  if (!rules) return <><PageHead title="New submission" lead="Enter a risk and rate it. The premium builds up factor by factor as you read it." /><Loading label="Loading rating rules" /></>;
   const cls = rules.classes[form.business_class];
 
   return (
     <>
-      <PageHead title="New submission" />
+      <PageHead title="New submission" lead="Enter a risk and rate it. The premium builds up factor by factor as you read it." />
       <div className="split">
         <form className="panel form" onSubmit={submit}>
           <h2>Risk details</h2>

@@ -179,3 +179,31 @@ Contrast (WCAG): white on navy 16.6:1; muted text #b4c1d1 on navy about 9:1; bra
 Depth is limited to two static shadows: `--shadow-1` under panels and `--shadow-3` under overlays and the hero worksheet. The landing hero's ledger lines are a CSS gradient, not an image. The mark (three ledger lines totalling down) is inline SVG. Headline figures use lining, tabular numerals so amounts line up.
 
 Measured on a 4x-throttled 375px phone through the pricing lab: no long tasks, worst frame 42ms. The entry chunk is 65 KB gzip.
+
+## Redesign: the underwriting room (2026-12-16)
+
+The owner found the navy and brass build still too plain and asked for a redesign that stays smooth on every device. The palette stays; the change is in hierarchy, layout and a few product-specific details.
+
+**Direction.** Character: exact, accountable, a little ceremonial. World: the underwriting room, meaning rate manuals, declarations pages, ledger columns and brass fittings on navy. Chrome stays quiet (neutral paper, hairlines, one accent). The richness goes into two moments: the rating slip and the Desk's "needs you" band.
+
+**Signature: the rule seal.** A small mono stamp, `rule 2026.12.1`, with a seal glyph (`RuleSeal` in `lib/ui.jsx`). It appears wherever a decision appears: under every worksheet, on each audit event, on each row of the Desk's decision feed (as a quiet variant without fill) and in the sidebar foot, which links to the Rules page. It puts principle 2 (versioned decisions) on screen instead of in a footnote.
+
+**Shell.** The sidebar groups the nine views by job: Underwriting (Desk, New submission, Submissions, Referrals), Book (Policies, Claims, Portfolio), Controls (Rules, System). Each link has a 16px line icon (`lib/icons.jsx`, inline SVG, 1.5 stroke, currentColor). The active link gets a brass bar and a brass icon. The top bar has a real search field that opens the Ctrl+K palette, and the signed-in identity with a monogram. On phones the nav stays a horizontal strip without icons, and the identity collapses.
+
+**Page heads.** Every view has its serif title and one line that states the screen's job in program vocabulary ("Risks the engine would not quote alone. Each decision needs an underwriter and a written reason."). This is the only entrance motion on a page.
+
+**The rating slip.** `QuoteCard` is now a slip: navy top rule, serif insured name, a facts line from the stored input (class, state, limit, losses, years, protections) and the submission ID in mono. The worksheet runs edge to edge in any panel (`--pad` on `.panel`). Credit multipliers (below 1) are green as well as below 1, so the colour is never the only signal. Factor names are capitalised with `::first-letter`, so the stored text is unchanged. The premium row is a brass plate with a 2px brass rule above it. Nothing in the worksheet was removed or reworded: base, every factor, every reason, running totals, adjustments, tier, composite and rule version are all still there.
+
+**Desk.** A navy band with the three queues as large brass numerals, then the decision feed (action label, summary link, time, rule seal) beside a Book panel whose lead figure, premium in force, sits on brass tint.
+
+**Pricing lab.** Navy header with a brass rule; inputs on a paper column; the worksheet, bridge and sensitivity list on white. Surcharge bars are brass ink (6.6:1 on white), credits green; the bridge has a quarter grid.
+
+**Sign in.** A split: the program and its three guarantees on navy, the three demo identities on white, each with its icon.
+
+**Landing page.** Order is now: hero, "Three rules the engine never breaks" (a ledger of the principles, each with where to see it), how a program runs (each step carries a mono specimen line in the product's vocabulary, built from the hero rating where possible), live appetite, who it is for, inside the workstation (the worksheet screenshot leads at 2x2), how it is built, footer. The hero lost its radial brass wash (a colour blob); the ledger lines stay. The hero slip has a rubber-stamp "Quote, Tier B" in the corner, a static 4° rotation.
+
+**Tokens added.** `--ink-2` #3c4a5c (secondary text, 9.0:1 on white), `--paper-2` #f8f9fb (table heads, filters), `--rule-soft` #e9edf2 (row dividers), `--navy-3` #22385a (active nav, hovers), `--brass-hi` #dfb76c (brass hover), `--brass-line` #e8d6b0 (seal border), `--mono` (system monospace stack, nothing downloaded), `--shadow-2` (the Desk band only). Radii are 8 for controls and 12 for panels.
+
+**Contrast of new pairs (WCAG).** Nav labels and icons #8fa0b5 on navy 6.2:1; white on navy-3 11.8:1; brass on navy-3 5.4:1; brass numerals on navy-2 6.3:1; brass-ink on brass-tint 5.7:1; navy on brass-tint 14.5:1; credit green on white 6.0:1; ink-2 on neutral-bg 7.6:1; muted on paper-2 5.4:1; brass-ink and green bars on white 6.6:1 and 6.0:1. Status chips carry a word and a dot as well as their colour.
+
+**Performance.** No new dependency, no new font, no new image. The added motion is one rise-in of the page head (220ms, transform and opacity) and a 2px nudge on hovered arrows. Measured on a 4x-throttled 375px phone through the pricing lab: no long tasks, worst frame 28ms (35ms before the redesign). Desktop: worst frame 8ms. Entry chunk 67.1 KB gzip (was about 65 KB), entry CSS 8.5 KB gzip.

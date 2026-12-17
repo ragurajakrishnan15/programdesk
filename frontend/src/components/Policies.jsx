@@ -28,7 +28,7 @@ export default function Policies({ selectedId }) {
 
   return (
     <>
-      <PageHead title="Policies" />
+      <PageHead title="Policies" lead="Bound business. Each policy keeps the worksheet it was bound on and its audit trail." />
       <div className={`split wide ${selectedId ? "has-detail" : ""}`}>
         <section className="panel flush">
           <div className="filters two">
