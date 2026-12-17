@@ -97,6 +97,12 @@ variable "github_repository" {
   default     = "ragurajakrishnan15/programdesk"
 }
 
+variable "github_oidc_subject_prefix" {
+  description = "GitHub's immutable OIDC subject prefix for the repository, with owner and repository IDs. Read it with: gh api repos/OWNER/REPO/actions/oidc/customization/sub"
+  type        = string
+  default     = "repo:ragurajakrishnan15@105536942/programdesk@1499869001"
+}
+
 variable "github_environment" {
   description = "GitHub Actions environment the deploy workflow runs in. Protect it with a required reviewer."
   type        = string

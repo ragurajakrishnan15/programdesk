@@ -40,7 +40,9 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 # Only workflows running in the protected GitHub environment of this repository
-# may assume the role.
+# may assume the role. GitHub sends either the classic subject (repo:owner/name)
+# or, for repositories using immutable subjects, one that pins the owner and
+# repository IDs; both are accepted, and both name only this repository.
 data "aws_iam_policy_document" "deploy_assume" {
   statement {
     actions = ["sts:AssumeRoleWithWebIdentity"]
@@ -59,7 +61,10 @@ data "aws_iam_policy_document" "deploy_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repository}:environment:${var.github_environment}"]
+      values = [
+        "repo:${var.github_repository}:environment:${var.github_environment}",
+        "${var.github_oidc_subject_prefix}:environment:${var.github_environment}",
+      ]
     }
   }
 }
