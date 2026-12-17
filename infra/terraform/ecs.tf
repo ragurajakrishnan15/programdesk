@@ -71,8 +71,10 @@ locals {
     { name = "OIDC_JWKS_URL", value = var.oidc_jwks_url },
     { name = "OIDC_AUDIENCE", value = var.oidc_audience },
     { name = "PD_ALLOW_API_KEYS", value = var.allow_demo_api_keys ? "1" : "0" },
-    # Frontend and API share the CloudFront origin, so no cross-origin callers.
+    # The browser reaches the API through Vercel's /api rewrite, so it is same-origin.
     { name = "PD_CORS_ORIGINS", value = "" },
+    # Trust X-Forwarded-* only from inside the VPC, where the load balancer lives.
+    { name = "FORWARDED_ALLOW_IPS", value = var.vpc_cidr },
   ]
 }
 
@@ -140,7 +142,30 @@ resource "aws_lb_listener" "http" {
   port              = 80
   protocol          = "HTTP"
 
+  # Anything that did not come through our CloudFront distribution is refused.
   default_action {
+    type = "fixed-response"
+
+    fixed_response {
+      content_type = "text/plain"
+      message_body = "Forbidden"
+      status_code  = "403"
+    }
+  }
+}
+
+resource "aws_lb_listener_rule" "from_cloudfront" {
+  listener_arn = aws_lb_listener.http.arn
+  priority     = 10
+
+  condition {
+    http_header {
+      http_header_name = "X-Origin-Verify"
+      values           = [random_password.origin_verify.result]
+    }
+  }
+
+  action {
     type             = "forward"
     target_group_arn = aws_lb_target_group.api.arn
   }
@@ -165,5 +190,11 @@ resource "aws_ecs_service" "api" {
     container_port   = 8000
   }
 
-  depends_on = [aws_lb_listener.http]
+  # The deploy workflow registers new task definition revisions (new image tags),
+  # so Terraform does not roll the service back to its own revision on apply.
+  lifecycle {
+    ignore_changes = [task_definition]
+  }
+
+  depends_on = [aws_lb_listener_rule.from_cloudfront]
 }

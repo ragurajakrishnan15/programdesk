@@ -1,8 +1,15 @@
 # Deployment plan: Vercel + AWS free credits, 1 to 2 months
 
-Updated 2026-12-17. **Status: proposed, waiting for the owner's approval.** Nothing has been built, applied or signed up for.
+Updated 2026-12-17. **Status: approved by the owner on 2026-12-17, with sign-in option A (one-click demo identities). Phase 1 is built; Phase 2 is the owner's.** The step-by-step go-live guide is `infra/README.md`.
 
-This plan reverses the 2026-12-16 decision ("local only, no AWS, no free-tier hosting"). The owner has asked for a short, free public demo, so this plan is written for that. The decision itself is recorded only once the owner approves.
+**How the build simplified Phase 1:**
+- **Migrations:** each new API task runs `alembic upgrade head` before serving, as before, so there is no separate migration task. The service stays at one task.
+- **Seeding:** the deploy workflow runs `scripts/seed_demo.py` over HTTPS with the demo keys, which option A turns on, so there is no separate seed task.
+- **Reset:** a one-off ECS task runs `alembic downgrade base && alembic upgrade head`, then the workflow reseeds.
+- **`vercel.json`:** Terraform renders it after apply, so no placeholder address is ever committed.
+- **Not built:** Cognito, because option A was chosen.
+
+This plan reverses the 2026-12-16 decision ("local only, no AWS, no free-tier hosting"), at the owner's request, for a short, free public demo.
 
 ## Summary
 

@@ -21,6 +21,9 @@ Thumbs.db
 
 # Terraform
 .terraform/
+# Owner-specific Terraform inputs (budget email) and GitHub variable dumps.
+*.tfvars
+deploy.env
 *.tfstate
 *.tfstate.*
 *.tfplan
