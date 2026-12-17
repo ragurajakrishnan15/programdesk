@@ -24,9 +24,9 @@ describe("Desk", () => {
     expect(screen.getByText("referrals to decide").closest("a")).toHaveAttribute("href", "#/referrals");
     expect(screen.getByText("quotes ready to bind")).toBeInTheDocument();
     expect(screen.getByText("P1 claim")).toBeInTheDocument(); // singular for one
-    expect(screen.getByText("$10,600,000")).toBeInTheDocument();
-    expect(screen.getByText("41")).toBeInTheDocument();
-    expect(screen.getByText("64%")).toBeInTheDocument();
+    expect(await screen.findByText("$10,600,000")).toBeInTheDocument();
+    expect(await screen.findByText("41")).toBeInTheDocument();
+    expect(await screen.findByText("64%")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Policy bound for Harbor Diner" })).toHaveAttribute("href", "#/policies/7");
     expect(screen.getByText("just now")).toBeInTheDocument();
   });

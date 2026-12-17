@@ -121,6 +121,7 @@ def _submission_view(rec: models.Submission, res: models.ReferralResolution | No
         "risk_score": rec.risk_score,
         "rule_version": rec.rule_version,
         "exposure": rec.payload.get("exposure"),
+        "input": rec.payload,  # the stored rating input, so the pricing lab can start from it
         **rec.result,
         "resolution": _resolution_view(res, rec),
         "policy": {"id": pol.id, "policy_number": pol.policy_number} if pol else None,
@@ -276,14 +277,10 @@ def rules_summary():
     }
 
 
-@app.get("/api/rules/detail")
-def rules_detail(version: str | None = None, who: Principal = Depends(require("submissions:read"))):
-    """The full rule sheet for a version, as stored: what compliance reviewers read."""
-    folder = rating_mod.RULES_DIR
-    versions = sorted((p.stem for p in folder.glob("*.json")),
-                      key=lambda v: [int(n) for n in re.findall(r"\d+", v)], reverse=True)
+def _rules_or_http_error(version: str | None) -> dict:
+    """Load a rule version, mapping failures to HTTP: unknown is 404, invalid is 422."""
     try:
-        rules = load_rules(version)
+        return load_rules(version)
     except KeyError as exc:  # before LookupError, which is KeyError's parent
         raise HTTPException(422, f"Rule file is invalid: {exc}") from None
     except LookupError:
@@ -292,8 +289,29 @@ def rules_detail(version: str | None = None, who: Principal = Depends(require("s
         if str(exc).startswith("Invalid rule version"):
             raise HTTPException(422, "Invalid rule version") from None
         raise HTTPException(422, f"Rule file is invalid: {exc}") from None
+
+
+@app.get("/api/rules/detail")
+def rules_detail(version: str | None = None, who: Principal = Depends(require("submissions:read"))):
+    """The full rule sheet for a version, as stored: what compliance reviewers read."""
+    folder = rating_mod.RULES_DIR
+    versions = sorted((p.stem for p in folder.glob("*.json")),
+                      key=lambda v: [int(n) for n in re.findall(r"\d+", v)], reverse=True)
+    rules = _rules_or_http_error(version)
     return {"current": current_version(), "versions": versions, "version": rules["version"],
             "rules": rules}
+
+
+@app.post("/api/rate/preview")
+def rate_preview(body: schemas.RatePreviewIn, who: Principal = Depends(require("submissions:read"))):
+    """What-if rating. Runs the same engine under the chosen rule version and writes nothing:
+    no submission row and no audit event, because a preview is not a decision."""
+    rules = _rules_or_http_error(body.rule_version)
+    payload = body.model_dump(mode="json", exclude={"broker_id", "rule_version"})
+    result = rate(payload, rules)
+    return {"business_name": body.business_name, "state": payload["state"].upper(),
+            "business_class": body.business_class, "exposure": payload["exposure"],
+            **result.to_dict()}
 
 
 @app.post("/api/submissions", status_code=201)

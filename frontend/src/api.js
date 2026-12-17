@@ -44,7 +44,7 @@ async function send(path, options = {}) {
 
 const request = async (path, options) => (await send(path, options)).json();
 
-const post = (path, body) => request(path, { method: "POST", body: JSON.stringify(body) });
+const post = (path, body, signal) => request(path, { method: "POST", body: JSON.stringify(body), signal });
 
 export const getRules = () => request("/api/rules");
 export const createSubmission = (body) => post("/api/submissions", body);
@@ -92,3 +92,6 @@ export const getPolicy = (id) => request(`/api/policies/${id}`);
 export const getDesk = () => request("/api/desk");
 export const getRulesDetail = (version) => request(`/api/rules/detail${query({ version })}`);
 export const getSystem = () => request("/api/system");
+
+// What-if rating: the same engine as a submission, but nothing is saved and no audit event is written.
+export const previewRate = (body, signal) => post("/api/rate/preview", body, signal);

@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listReferrals, resolveReferral } from "../api.js";
 import { classShort, money, referralLabel, subjectLabel } from "../lib/format.js";
-import { Chip, DetailPane, Empty, ErrorNote, Field, Loading, PageHead, PAGE_SIZE, Pager, canDecide, useRole } from "../lib/ui.jsx";
+import { Chip, DetailPane, Empty, ErrorNote, Field, Loading, PageHead, PAGE_SIZE, Pager, canDecide, useRole, useSelectedBar } from "../lib/ui.jsx";
 import { useToast } from "../toast.jsx";
 import BindPanel from "./BindPanel.jsx";
+import { WhatIf } from "./WhatIf.jsx";
 import Worksheet from "./Worksheet.jsx";
+import { useListCursor } from "../lib/keys.js";
+import { fadeOutRow } from "../lib/motion.js";
 
 const EMPTY = { decision: "quote", premium: "", reason: "" };
 
@@ -19,6 +22,10 @@ export default function Referrals() {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
   const role = useRole();
+  const premiumRef = useRef(null);
+  const reasonRef = useRef(null);
+  const [focusReq, setFocusReq] = useState(0);
+  const wrap = useRef(null);
 
   const load = useCallback(() => {
     setError("");
@@ -53,9 +60,13 @@ export default function Referrals() {
       const body = { decision: form.decision, reason: form.reason };
       if (form.decision === "quote") body.premium = Number(form.premium);
       const res = await resolveReferral(selected.id, body);
-      setDone({ id: selected.id, name: selected.business_name, res });
+      const gone = selected.id;
+      setDone({ id: gone, name: selected.business_name, res });
       toast.success(form.decision === "quote" ? "Referral approved" : "Referral declined");
       setSelected(null);
+      // The resolved row fades out, then leaves the queue.
+      const row = wrap.current?.querySelector(`tr[data-key="${gone}"]`);
+      fadeOutRow(row, () => setRows((rs) => (rs ? rs.filter((r) => r.id !== gone) : rs)));
       load();
     } catch (err) {
       setError(err.message);
@@ -65,6 +76,24 @@ export default function Referrals() {
   }
 
   const resolved = status === "resolved";
+  const visible = rows ? rows.slice(offset, offset + PAGE_SIZE) : [];
+  const [cursor, setCursor] = useListCursor({
+    count: visible.length,
+    onOpen: (i) => pick(visible[i]),
+    onEscape: () => setSelected(null),
+    extra: {
+      // a and d jump to the decision form with that outcome chosen.
+      a: () => { if (selected && !resolved && canDecide(role)) { setForm((f) => ({ ...f, decision: "quote" })); setFocusReq((n) => n + 1); } },
+      d: () => { if (selected && !resolved && canDecide(role)) { setForm((f) => ({ ...f, decision: "decline" })); setFocusReq((n) => n + 1); } },
+    },
+  });
+  useEffect(() => setCursor(-1), [offset, status, setCursor]);
+  useSelectedBar(wrap, `${selected?.id}|${visible.length}`);
+  useEffect(() => {
+    if (focusReq === 0) return;
+    (form.decision === "quote" ? premiumRef : reasonRef).current?.focus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusReq]);
   return (
     <>
       <PageHead title="Referrals">
@@ -92,7 +121,7 @@ export default function Referrals() {
             </Empty>
           )}
           {rows?.length > 0 && (
-            <div className="table-wrap">
+            <div className="table-wrap" ref={wrap}>
               <table className="table list stack">
                 <thead>
                   <tr>
@@ -102,8 +131,8 @@ export default function Referrals() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.slice(offset, offset + PAGE_SIZE).map((r) => (
-                    <tr key={r.id} className={selected?.id === r.id ? "selected" : ""} onClick={() => pick(r)}>
+                  {visible.map((r, i) => (
+                    <tr key={r.id} data-key={r.id} data-cursor={cursor === i ? "true" : undefined} className={selected?.id === r.id ? "selected" : ""} onClick={() => pick(r)}>
                       <td className="c-main">
                         <button type="button" className="row-link nowrap" aria-current={selected?.id === r.id ? "true" : undefined}>{r.business_name}</button>
                         <div className="muted small">{r.broker_id ?? "No broker"}</div>
@@ -130,7 +159,10 @@ export default function Referrals() {
                     <h2>{selected.business_name}</h2>
                     <p className="muted small">Submission {selected.id}</p>
                   </div>
-                  <Chip tone="warn">Refer</Chip>
+                  <div className="row gap">
+                    <WhatIf submission={selected} />
+                    <Chip tone="warn">Refer</Chip>
+                  </div>
                 </div>
                 <Worksheet result={selected} />
               </section>
@@ -160,12 +192,12 @@ export default function Referrals() {
                   </Field>
                   {form.decision === "quote" && (
                     <Field label="Premium (USD)">
-                      <input type="number" min="0.01" step="0.01" required value={form.premium}
+                      <input ref={premiumRef} type="number" min="0.01" step="0.01" required value={form.premium}
                         onChange={(e) => setForm({ ...form, premium: e.target.value })} />
                     </Field>
                   )}
                   <Field label="Reason (at least 10 characters)" hint="Recorded in the audit trail with the rule version.">
-                    <textarea rows={3} required maxLength={500} value={form.reason}
+                    <textarea ref={reasonRef} rows={3} required maxLength={500} value={form.reason}
                       onChange={(e) => setForm({ ...form, reason: e.target.value })} />
                   </Field>
                   <ErrorNote>{error}</ErrorNote>

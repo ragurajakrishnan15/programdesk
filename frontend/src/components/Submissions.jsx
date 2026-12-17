@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getAuditTrail, getSubmission, searchSubmissions } from "../api.js";
 import { DECISION_LABEL, DECISION_TONE, classShort, money, subjectLabel } from "../lib/format.js";
-import { Chip, DetailPane, Empty, ErrorNote, Loading, PageHead, Pager, useDebounced, useLoad, useRules } from "../lib/ui.jsx";
+import { Chip, DetailPane, Empty, ErrorNote, Loading, PageHead, Pager, useDebounced, useLoad, useRules, useSelectedBar } from "../lib/ui.jsx";
 import AuditTrail from "./AuditTrail.jsx";
 import BindPanel, { PolicyLink } from "./BindPanel.jsx";
+import { WhatIf } from "./WhatIf.jsx";
 import QuoteCard from "./QuoteCard.jsx";
+import { useListCursor } from "../lib/keys.js";
 
 const PAGE = 25;
 
@@ -25,6 +27,14 @@ export default function Submissions({ selectedId }) {
   );
   const rows = list.data?.rows ?? [];
   const filtered = Boolean(search || decision || cls || state);
+  const wrap = useRef(null);
+  useSelectedBar(wrap, `${selectedId}|${rows.length}`);
+  const [cursor] = useListCursor({
+    count: rows.length,
+    initial: -1,
+    onOpen: (i) => { location.hash = `#/submissions/${rows[i].id}`; },
+    onEscape: () => { if (selectedId) location.hash = "#/submissions"; },
+  });
 
   return (
     <>
@@ -56,14 +66,14 @@ export default function Submissions({ selectedId }) {
             </Empty>
           )}
           {rows.length > 0 && (
-            <div className="table-wrap" aria-busy={list.loading}>
+            <div className="table-wrap" ref={wrap} aria-busy={list.loading}>
               <table className="table list stack">
                 <thead>
                   <tr><th>Business</th><th>Class</th><th>State</th><th>Decision</th><th className="num">Premium</th></tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => (
-                    <tr key={r.id} className={selectedId === r.id ? "selected" : ""} onClick={() => { location.hash = `#/submissions/${r.id}`; }}>
+                  {rows.map((r, i) => (
+                    <tr key={r.id} data-cursor={cursor === i ? "true" : undefined} className={selectedId === r.id ? "selected" : ""} onClick={() => { location.hash = `#/submissions/${r.id}`; }}>
                       <td className="c-main">
                         <a href={`#/submissions/${r.id}`} className="row-link nowrap" aria-current={selectedId === r.id ? "true" : undefined}>{r.business_name}</a>
                         <div className="muted small">{r.broker_id ?? "No broker"}</div>
@@ -115,7 +125,7 @@ function Detail({ id, onChanged }) {
   const s = sub.data;
   return (
     <>
-      <QuoteCard result={s}>
+      <QuoteCard result={s} actions={<WhatIf submission={s} />}>
         {s.resolution && (
           <div className="decision-note">
             <h3 className="sub">Underwriter decision</h3>

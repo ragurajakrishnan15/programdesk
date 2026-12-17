@@ -1,6 +1,6 @@
 import { getDesk, getPortfolio } from "../api.js";
 import { moneyWhole, relativeTime, sentence } from "../lib/format.js";
-import { Empty, ErrorNote, Loading, PageHead, useLoad } from "../lib/ui.jsx";
+import { Empty, ErrorNote, Loading, PageHead, Tween, useLoad } from "../lib/ui.jsx";
 
 const plural = (n, one, many) => (n === 1 ? one : many);
 
@@ -38,7 +38,7 @@ export default function Desk() {
             {queues.map(([n, label, href]) => (
               <li key={label}>
                 <a href={href}>
-                  <span className="queue-n">{n}</span>
+                  <span className="queue-n"><Tween value={n} from={0} format={(v) => String(Math.round(v))} /></span>
                   <span className="queue-label">{label}</span>
                   <span className="chev" aria-hidden="true">&rsaquo;</span>
                 </a>
@@ -50,9 +50,9 @@ export default function Desk() {
         <section className="panel flush">
           <div className="panel-head pad"><h2>Book</h2></div>
           <dl className="book">
-            <div><dt>Premium in force</dt><dd>{moneyWhole(d.premium_in_force)}</dd></div>
-            <div><dt>Policies in force</dt><dd>{d.policies_in_force}</dd></div>
-            <div><dt>Quote rate</dt><dd>{quoteRate == null ? "n/a" : `${Math.round(quoteRate * 100)}%`}</dd></div>
+            <div><dt>Premium in force</dt><dd><Tween value={d.premium_in_force} from={0} format={moneyWhole} /></dd></div>
+            <div><dt>Policies in force</dt><dd><Tween value={d.policies_in_force} from={0} format={(v) => String(Math.round(v))} /></dd></div>
+            <div><dt>Quote rate</dt><dd>{quoteRate == null ? "n/a" : <Tween value={quoteRate * 100} from={0} format={(v) => `${Math.round(v)}%`} />}</dd></div>
           </dl>
         </section>
       </div>

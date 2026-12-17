@@ -23,6 +23,10 @@ class SubmissionIn(BaseModel):
     broker_id: str | None = BrokerId
 
 
+class RatePreviewIn(SubmissionIn):
+    rule_version: str | None = Field(default=None, max_length=40)
+
+
 class BatchIn(BaseModel):
     items: list[SubmissionIn] = Field(min_length=1, max_length=500)
 

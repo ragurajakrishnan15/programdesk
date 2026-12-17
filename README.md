@@ -12,6 +12,9 @@ A small platform for running a specialty insurance program the way an MGA does. 
 - **Explainable by design:** every premium traces to named factors with a reason string. Rates and thresholds live in a versioned JSON rule file, so any past decision can be re-run exactly.
 - **Real access control:** OIDC sign-in, roles (underwriter, adjuster, auditor), and per-broker data scoping, all enforced on the server.
 - **Tested:** backend tests run on SQLite locally and Postgres 16 in CI, including a check that the migrations match the models. The frontend has Vitest component tests.
+- **Pricing lab:** a "What if" mode on any rated worksheet re-rates live under the stored rule version, draws a premium bridge from base to final and ranks what moves the price most. Nothing is saved.
+- **Command palette (Ctrl/Cmd K):** one search box for views, actions, submissions and policies, built to the WAI-ARIA combobox pattern.
+- **Keyboard triage:** j/k, Enter and Escape in the lists, `a`/`d` in referrals, `?` for the shortcut sheet. Light motion only, off with reduced motion.
 - **Cloud-ready, not deployed:** Terraform for AWS (ECS Fargate, RDS, S3 + CloudFront) is written and validated in CI. It has not been applied, and the demo runs locally at no cost.
 
 ## Architecture
@@ -206,6 +209,7 @@ CI applies the migrations to a Postgres 16 service container, runs `alembic chec
 | POST | `/api/submissions` | Rate a risk, store it, write audit event |
 | GET | `/api/submissions?q=&decision=&business_class=&state=&limit=&offset=` | Search submissions, newest first; `X-Total-Count` header holds the filtered total |
 | GET | `/api/rules/detail?version=` | Full rule sheet for a version, plus the list of versions and the current one |
+| POST | `/api/rate/preview` | What-if rating: same body as a submission plus optional `rule_version`. Same engine, writes nothing (no row, no audit event). Any role |
 | POST | `/api/submissions/{id}/bind` | Underwriter binds a quote or approved referral into a policy; audit events on policy and submission |
 | GET | `/api/policies?q=&status=` | Policies, newest first, broker-scoped; `status` is pending, in_force or expired |
 | GET | `/api/policies/{id}` | One policy with its full submission |

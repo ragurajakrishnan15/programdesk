@@ -21,7 +21,7 @@ export default function BindPanel({ submissionId, onBound }) {
 
   if (policy) {
     return (
-      <div className="bind done">
+      <div className="bind done stamp">
         <p><strong>Policy bound.</strong> Policy number <PolicyLink policy={policy} />, effective {policy.effective_date}.</p>
       </div>
     );
